@@ -20,8 +20,8 @@ import type { WorldConfig } from "@/lib/world/world-config";
  * This module is the runtime side (types, encode, decode) and has no
  * dependencies beyond types, so the visitor bundle does not pull in the baker.
  */
-/** 3: exact ground heights (grounds) and where creatures can stand (standable), per column. */
-export const BAKE_FORMAT_VERSION = 3;
+/** 3: exact ground heights (grounds) and where creatures can stand (standable), per column. 4: generated rock on walls (cliffs). */
+export const BAKE_FORMAT_VERSION = 4;
 const MAGIC = 0x32574b42; // "BKW2", little-endian
 
 /** The parts of a map the runtime needs once terrain is baked. A `MapDefinition` is also one of these. */
@@ -85,6 +85,17 @@ export type BakedVoxelZone = {
   states: BufferRef;
 };
 
+/** Rock built on the map's walls (lib/terrain/cliffs.ts): flat-shaded triangles in world space. */
+export type BakedCliffs = {
+  triangles: number;
+  /** Float32 xyz per vertex. */
+  positions: BufferRef;
+  /** Int8 xyz per vertex, -127..127. */
+  normals: BufferRef;
+  /** Uint8 linear rgb per vertex. */
+  colors: BufferRef;
+};
+
 export type BakeStats = {
   /** Faces the live mesher draws for the same map. */
   sourceFaces: number;
@@ -111,6 +122,8 @@ export type BakedHeader = {
   /** Uint8 per column: numeric zone id, 0 for none. */
   zones: BufferRef;
   voxelZones: BakedVoxelZone[];
+  /** Present when the map has cliffs on. */
+  cliffs?: BakedCliffs;
   stats: BakeStats;
 };
 
@@ -188,4 +201,5 @@ export function decodeBakedWorld(file: ArrayBuffer): BakedWorld {
 export const bakedInt8 = (world: BakedWorld, ref: BufferRef) => new Int8Array(world.data, ref.offset, ref.length);
 export const bakedUint8 = (world: BakedWorld, ref: BufferRef) => new Uint8Array(world.data, ref.offset, ref.length);
 export const bakedUint16 = (world: BakedWorld, ref: BufferRef) => new Uint16Array(world.data, ref.offset, ref.length / 2);
+export const bakedFloat32 = (world: BakedWorld, ref: BufferRef) => new Float32Array(world.data, ref.offset, ref.length / 4);
 export const bakedInt16 = (world: BakedWorld, ref: BufferRef) => new Int16Array(world.data, ref.offset, ref.length / 2);

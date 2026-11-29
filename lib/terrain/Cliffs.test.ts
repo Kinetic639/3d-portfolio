@@ -1,0 +1,87 @@
+import { describe, expect, it } from "vitest";
+import { BLOCK_IDS } from "@/lib/world/block-registry";
+import { SHAPE_IDS } from "@/lib/voxel-shapes/shape-ids";
+import { buildCliffs, resolveCliffs, wallKey, type CliffBlockSource } from "./cliffs";
+
+/** A small world: ground at y 0, plus the listed blocks. */
+function world(blocks: Array<[number, number, number, number]>): CliffBlockSource {
+  const config = { width: 12, depth: 12, minY: 0, height: 8, blockSize: 1 };
+  const cells = new Map(blocks.map(([x, y, z, block]) => [`${x},${y},${z}`, block]));
+  return {
+    config,
+    getBlock: (x, y, z) => (y === 0 ? BLOCK_IDS.Ground : cells.get(`${x},${y},${z}`) ?? BLOCK_IDS.Air),
+    getShape: () => SHAPE_IDS.CUBE,
+  };
+}
+
+/** A stone wall along z at x = 4, two blocks high (y 1-2), z 3-7. */
+const wall = () => {
+  const blocks: Array<[number, number, number, number]> = [];
+  for (let z = 3; z <= 7; z += 1) for (let y = 1; y <= 2; y += 1) blocks.push([4, y, z, BLOCK_IDS.Stone]);
+  return blocks;
+};
+
+const settings = resolveCliffs({ enabled: true });
+
+describe("cliff generator", () => {
+  it("replaces every exposed side of a rock wall, and nothing of the ground", () => {
+    const mesh = buildCliffs(world(wall()), settings);
+    expect(mesh.replaced.has(wallKey(4, 1, 3, "px"))).toBe(true);
+    expect(mesh.replaced.has(wallKey(4, 2, 7, "nx"))).toBe(true);
+    // The wall's ends.
+    expect(mesh.replaced.has(wallKey(4, 1, 7, "pz"))).toBe(true);
+    expect(mesh.replaced.has(wallKey(4, 2, 3, "nz"))).toBe(true);
+    // Two long sides of 5 x 2, two ends of 1 x 2.
+    expect(mesh.replaced.size).toBe(5 * 2 * 2 + 2 * 2);
+    expect([...mesh.replaced].some((key) => key.split(",")[1] === "0")).toBe(false);
+    expect(mesh.triangles).toBeGreaterThan(0);
+  });
+
+  it("faces the stones out of the wall", () => {
+    const mesh = buildCliffs(world(wall()), settings);
+    let outward = 0, inward = 0;
+    for (let vertex = 0; vertex < mesh.positions.length / 3; vertex += 3) {
+      const x = mesh.positions[vertex * 3];
+      const nx = mesh.normals[vertex * 3] / 127;
+      if (Math.abs(nx) < 0.9) continue;
+      // The +x side of the wall is at x = 5 - 6 = -1 in world space, the -x side at -2.
+      if (x > -1.3) (nx > 0 ? outward++ : inward++);
+      if (x < -1.7) (nx < 0 ? outward++ : inward++);
+    }
+    expect(outward).toBeGreaterThan(inward * 4);
+  });
+
+  it("is repeatable, and the seed changes the layout", () => {
+    const a = buildCliffs(world(wall()), settings);
+    const b = buildCliffs(world(wall()), settings);
+    const c = buildCliffs(world(wall()), { ...settings, seed: 2 });
+    expect(Array.from(b.positions)).toEqual(Array.from(a.positions));
+    expect(Array.from(c.positions)).not.toEqual(Array.from(a.positions));
+  });
+
+  it("leaves walls lower than minHeight, and walls of other blocks, as they are", () => {
+    expect(buildCliffs(world(wall()), { ...settings, minHeight: 3 }).replaced.size).toBe(0);
+    const dirt = wall().map(([x, y, z]) => [x, y, z, BLOCK_IDS.Dirt] as [number, number, number, number]);
+    expect(buildCliffs(world(dirt), settings).replaced.size).toBe(0);
+  });
+
+  it("keeps the rock within a fraction of a block of the wall", () => {
+    const mesh = buildCliffs(world(wall()), { ...settings, depth: 0.3, capOverhang: 0.2, roughness: 0.1 });
+    let minX = Infinity, maxX = -Infinity;
+    for (let index = 0; index < mesh.positions.length; index += 3) {
+      minX = Math.min(minX, mesh.positions[index]);
+      maxX = Math.max(maxX, mesh.positions[index]);
+    }
+    // Wall spans x -2..-1; rock may stand out by depth + overhang + roughness at most.
+    expect(maxX).toBeLessThanOrEqual(-1 + 0.3 + 0.2 + 0.1 + 1e-6);
+    expect(minX).toBeGreaterThanOrEqual(-2 - 0.3 - 0.2 - 0.1 - 1e-6);
+  });
+});
+
+describe("cliff generator at the map's edge", () => {
+  it("does not build rock on foundations along the edge of the map", () => {
+    const blocks: Array<[number, number, number, number]> = [];
+    for (let z = 0; z < 12; z += 1) for (let x = 0; x < 12; x += 1) blocks.push([x, 1, z, BLOCK_IDS.Stone]);
+    expect(buildCliffs(world(blocks), settings).replaced.size).toBe(0);
+  });
+});

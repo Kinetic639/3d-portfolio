@@ -83,8 +83,8 @@ import { BLOCK_IDS, RENDERABLE_BLOCK_DEFINITIONS, getBlockDefinition, type Block
 import type { GridCoordinate, WorldPosition } from "@/lib/world/world-config";
 import { getShapeDefinition, getShapePitch, getShapeStateValue, setShapePitch, TERRAIN_PALETTE_SHAPE_DEFINITIONS, type ShapeCategory } from "@/lib/voxel-shapes/shape-registry";
 import { SHAPE_IDS, type CellRotation, type ShapeId } from "@/lib/voxel-shapes/shape-ids";
-import type { MapEnvironment, MapLighting, MapShadows, MapSurfaceStyle, MapWind, ModelActorSettings, ModelStyleSettings, ModelWindSettings } from "@/lib/maps/map-definition";
-import { EdgesSection, LightingSection, ModelStyleSection, SurfaceSection } from "./StylePanels";
+import type { MapCliffs, MapEnvironment, MapLighting, MapShadows, MapSurfaceStyle, MapWind, ModelActorSettings, ModelStyleSettings, ModelWindSettings } from "@/lib/maps/map-definition";
+import { CliffsSection, EdgesSection, LightingSection, ModelStyleSection, SurfaceSection } from "./StylePanels";
 import { ScatterSection } from "./ScatterSection";
 import { ActorSection } from "./ActorSection";
 import type { ScatterSettings } from "@/lib/editor/scatter";
@@ -153,6 +153,7 @@ export type EditorInspectorState = {
   onPreviewClip: (clip: string | null) => void;
   onLightingChange: (patch: Partial<MapLighting>) => void;
   onShadowsChange: (patch: Partial<MapShadows>) => void;
+  onCliffsChange: (patch: Partial<MapCliffs>) => void;
   onSurfaceStyleChange: (patch: Partial<MapSurfaceStyle>) => void;
   scatter: ScatterSettings;
   onScatterChange: (patch: Partial<ScatterSettings>) => void;
@@ -970,6 +971,7 @@ function Palette({ props, workspace, fileInputRef, setBottomTab }: { props: MapE
           <ActionButton icon="preview" className={props.renderMode === "baked" ? "active" : ""} onClick={() => props.onRenderModeChange(props.renderMode === "baked" ? "voxels" : "baked")}>{props.renderMode === "baked" ? "Show Voxels" : "Show Baked"}</ActionButton>
         </Section>
         <WindSection wind={props.environment.wind} onChange={props.onWindChange} onGroup={props.onEditGroup} />
+        <CliffsSection cliffs={props.environment.cliffs} onChange={props.onCliffsChange} onGroup={props.onEditGroup} />
         <LightingSection lighting={props.environment.lighting} onChange={props.onLightingChange} onGroup={props.onEditGroup} />
         <SurfaceSection style={props.environment.style} onChange={props.onSurfaceStyleChange} onGroup={props.onEditGroup} />
         <EdgesSection style={props.environment.style} shadows={props.environment.shadows} onStyleChange={props.onSurfaceStyleChange} onShadowsChange={props.onShadowsChange} onGroup={props.onEditGroup} />

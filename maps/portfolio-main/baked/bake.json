@@ -1,15 +1,15 @@
 {
-  "format": 3,
+  "format": 4,
   "sourceHash": "7724176023e9437d",
-  "hash": "0163eee7b5a67848",
+  "hash": "35c0f6e0bfa9a8c8",
   "fileBytes": 13827,
-  "bakedAt": "2026-11-28T23:57:46.775Z",
+  "bakedAt": "2026-11-29T01:01:34.140Z",
   "stats": {
     "sourceFaces": 50776,
     "faces": 50530,
     "cells": 46438,
     "tiles": 9,
     "bytes": 783736,
-    "bakeMs": 888
+    "bakeMs": 954
   }
 }
