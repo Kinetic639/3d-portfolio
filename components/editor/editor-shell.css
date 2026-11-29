@@ -603,6 +603,17 @@
 .editor-clean-restore {
   right: 1rem;
   top: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.editor-clean-restore__label {
+  border-radius: 5px;
+  padding: 0.3rem 0.6rem;
+  color: #e7ece4;
+  background: rgba(30, 35, 32, 0.92);
+  font-size: 0.8rem;
 }
 
 .editor-clean-restore button {

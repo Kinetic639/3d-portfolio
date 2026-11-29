@@ -232,6 +232,7 @@ export class EditorViewport {
   private selection: string[] = [];
   private selectedCell: GridCoordinate | null = null;
   private cleanPreview = false;
+  private gamePreview = false;
   private angleLocked = false;
   private transformMode: "translate" | "rotate" = "translate";
   /** Seconds into a "Preview Pop" run, or null. */
@@ -273,7 +274,9 @@ export class EditorViewport {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     // The world's grade, so the editor shows the colours the visitor sees (fog is left out while editing).
     configureWorldRenderer(this.renderer);
-    this.environment = new Environment(this.scene);
+    // Fog only in the game preview; out of reach otherwise, so turning it on compiles nothing.
+    this.environment = new Environment(this.scene, { fog: true });
+    this.environment.hideFog();
 
     this.rig = new CameraRig(canvas, { onChange: () => this.invalidate(), ...EDITOR_CAMERA, minDistance: view.minDistance, initialDistance: 90, pitchDegrees: 35, yawDegrees: 45 });
     this.camera = this.rig.camera;
@@ -388,7 +391,7 @@ export class EditorViewport {
       editor.uNeutral.value = view.neutral ? 1 : 0;
       editor.uNeutralColor.value.set(view.neutralColor);
     }
-    this.environment.background.set(view.background);
+    this.applyBackground();
     this.zoneGroup.visible = !view.hidden.has("zones") && this.baked === null;
     this.entities.group.visible = !view.hidden.has("entities");
     this.markerMeshes.visible = !view.hidden.has("markers");
@@ -421,6 +424,25 @@ export class EditorViewport {
     this.hoverKey = "";
     this.clearPreview();
     this.invalidate();
+  }
+
+  /**
+   * Game preview: the visitor's sky and fog, and the camera where the visitor
+   * starts. The caller shows a bake and the clean preview with it.
+   */
+  setGamePreview(on: boolean) {
+    if (this.gamePreview === on) return;
+    this.gamePreview = on;
+    this.applyBackground();
+    if (on) this.startView();
+    else this.environment.hideFog();
+    this.invalidate();
+  }
+
+  /** The editor's own background, or in the game preview the sky the visitor sees. */
+  private applyBackground() {
+    if (this.gamePreview) this.environment.background.copy(this.environment.skyState.background);
+    else this.environment.background.set(this.view?.background ?? "#edf1ed");
   }
 
   get isBakedView() {
@@ -625,10 +647,9 @@ export class EditorViewport {
     let animating = this.entities.update(delta, this.frustum, !this.environment.wind.isStilled) !== "none";
     if (this.environment.wind.active && this.entities.group.visible && this.entities.windInView(this.frustum)) animating = true;
     this.environment.update(this.lastTickAt / 1000, delta);
-    if (this.renderer.shadowMap.enabled) {
-      const view = this.rig.getView();
-      this.environment.followView(this.shadowFocus.set(view.x, 0, view.z), view.distance);
-    }
+    const cameraView = this.rig.getView();
+    if (this.gamePreview) this.environment.fitFog(cameraView.distance);
+    if (this.renderer.shadowMap.enabled) this.environment.followView(this.shadowFocus.set(cameraView.x, 0, cameraView.z), cameraView.distance);
     if (this.popClock !== null) {
       this.popClock += delta;
       const done = this.popClock > this.entities.popDuration + 0.1;
@@ -781,7 +802,7 @@ export class EditorViewport {
       if (entry?.actor) placed.actor.setConfig(resolveActor(entry.actor, meta.modelSettings?.[placed.modelId]?.actor));
     }
     this.applyShadowAvailability();
-    this.environment.background.set(this.view?.background ?? "#edf1ed");
+    this.applyBackground();
     for (const zone of meta.zones) {
       const materials = this.zoneMaterials.get(zone.numericId);
       if (materials) {

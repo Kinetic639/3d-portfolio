@@ -641,10 +641,7 @@ export class WorldEngine {
     this.scene.background = null;
     const fog = this.environment.fog;
     const fogRange = fog ? [fog.near, fog.far] : null;
-    if (fog) {
-      fog.near = 1e6;
-      fog.far = 2e6;
-    }
+    this.environment.hideFog();
     renderer.setClearAlpha(0);
     renderer.setScissorTest(false);
     renderer.clear();
