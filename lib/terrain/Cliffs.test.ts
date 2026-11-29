@@ -45,8 +45,11 @@ describe("cliff generator", () => {
       const nx = mesh.normals[vertex * 3] / 127;
       if (Math.abs(nx) < 0.9) continue;
       // The +x side of the wall is at x = 5 - 6 = -1 in world space, the -x side at -2.
-      if (x > -1.3) (nx > 0 ? outward++ : inward++);
-      if (x < -1.7) (nx < 0 ? outward++ : inward++);
+      const out = (x > -1.3 && nx > 0) || (x < -1.7 && nx < 0);
+      if (x > -1.3 || x < -1.7) {
+        if (out) outward += 1;
+        else inward += 1;
+      }
     }
     expect(outward).toBeGreaterThan(inward * 4);
   });
