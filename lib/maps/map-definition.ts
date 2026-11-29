@@ -1,4 +1,4 @@
-import { CLIFF_LIMITS, type MapCliffs } from "@/lib/terrain/cliffs";
+import { migrateCliffSettings, validateTerrainMaterials, type MapTerrainMaterials } from "@/lib/terrain/terrain-materials";
 import { type BlockId, isKnownBlockId } from "@/lib/world/block-registry";
 import { createFlatVoxelWorld, VoxelWorld } from "@/lib/world/voxel-world";
 import { WORLD_CONFIG, type GridCoordinate, type WorldConfig } from "@/lib/world/world-config";
@@ -210,7 +210,7 @@ export type MapSurfaceStyle = {
   contactShadow?: number;
 };
 
-export type { MapCliffs };
+export type { MapTerrainMaterials };
 
 export type MapEnvironment = {
   /** Hours, 0-24. */
@@ -219,8 +219,6 @@ export type MapEnvironment = {
   lighting?: MapLighting;
   shadows?: MapShadows;
   style?: MapSurfaceStyle;
-  /** Rock built on the map's walls when it is baked (lib/terrain/cliffs.ts). */
-  cliffs?: MapCliffs;
 };
 
 /** How a wind-reactive model moves; omitted fields use the model's defaults from asset.json. */
@@ -309,6 +307,8 @@ export type MapDefinition = {
   environment: MapEnvironment;
   /** Settings for models used in this map, by model id. */
   modelSettings?: Record<string, ModelSettings>;
+  /** How each terrain material looks once baked (lib/terrain/terrain-materials.ts). */
+  terrainMaterials?: MapTerrainMaterials;
   metadata: {
     createdAt?: string;
     updatedAt?: string;
@@ -409,6 +409,7 @@ export function createMapDefinitionFromWorld(input: {
   presentation?: Partial<MapPresentationConfig>;
   environment?: MapEnvironment;
   modelSettings?: Record<string, ModelSettings>;
+  terrainMaterials?: MapTerrainMaterials;
   metadata?: MapDefinition["metadata"];
 }): MapDefinition {
   const { edits, zoneAssignments } = serializeWorldEdits(input.world);
@@ -445,6 +446,7 @@ export function createMapDefinitionFromWorld(input: {
     },
     environment: cloneEnvironment(input.environment ?? DEFAULT_MAP_ENVIRONMENT),
     modelSettings: cloneModelSettings(input.modelSettings),
+    ...(input.terrainMaterials ? { terrainMaterials: cloneTerrainMaterials(input.terrainMaterials) } : {}),
     metadata: { ...input.metadata },
   };
 }
@@ -502,6 +504,7 @@ export function cloneMapDefinition(map: MapDefinition): MapDefinition {
     presentation: { ...map.presentation },
     environment: cloneEnvironment(map.environment),
     modelSettings: cloneModelSettings(map.modelSettings),
+    ...(map.terrainMaterials ? { terrainMaterials: cloneTerrainMaterials(map.terrainMaterials) } : {}),
     metadata: { ...map.metadata },
   };
 }
@@ -604,6 +607,12 @@ export function migrateMapDefinition(input: unknown): MapDefinition {
       ? cloneEnvironment(source.environment as MapEnvironment)
       : cloneEnvironment(DEFAULT_MAP_ENVIRONMENT),
     modelSettings: isRecord(source.modelSettings) ? cloneModelSettings(source.modelSettings as Record<string, ModelSettings>) : undefined,
+    // Maps saved with the first cliff settings (environment.cliffs) get the same look as cards.
+    ...(isRecord(source.terrainMaterials)
+      ? { terrainMaterials: cloneTerrainMaterials(source.terrainMaterials as MapTerrainMaterials) }
+      : isRecord(source.environment) && isRecord((source.environment as Record<string, unknown>).cliffs)
+        ? { terrainMaterials: migrateCliffSettings((source.environment as Record<string, unknown>).cliffs as Record<string, unknown>) }
+        : {}),
     metadata: isRecord(source.metadata) ? { ...(source.metadata as MapDefinition["metadata"]) } : {},
   };
 }
@@ -829,6 +838,7 @@ export function validateMapDefinition(input: unknown, options: MapValidationOpti
     }
   }
   errors.push(...validateModelSettings(map.modelSettings));
+  errors.push(...validateTerrainMaterials((map as { terrainMaterials?: unknown }).terrainMaterials));
   if (isRecord(environment)) errors.push(...validateLook(environment));
 
   return errors.length > 0 ? { ok: false, errors } : { ok: true, map: cloneMapDefinition(map) };
@@ -1105,7 +1115,16 @@ function cloneEnvironment(environment: MapEnvironment): MapEnvironment {
     ...(environment.lighting ? { lighting: { ...environment.lighting, ...(environment.lighting.sunPosition ? { sunPosition: { ...environment.lighting.sunPosition } } : {}) } } : {}),
     ...(environment.shadows ? { shadows: { ...environment.shadows } } : {}),
     ...(environment.style ? { style: { ...environment.style } } : {}),
-    ...(environment.cliffs ? { cliffs: { ...environment.cliffs } } : {}),
+  };
+}
+
+function cloneTerrainMaterials(materials: MapTerrainMaterials): MapTerrainMaterials {
+  return {
+    ...(materials.enabled !== undefined ? { enabled: materials.enabled } : {}),
+    cards: Object.fromEntries(Object.entries(materials.cards ?? {}).map(([id, card]) => [id, {
+      ...(card?.wall ? { wall: { ...card.wall } } : {}),
+      ...(card?.lip ? { lip: { ...card.lip } } : {}),
+    }])),
   };
 }
 
@@ -1144,10 +1163,6 @@ function validateLook(environment: Record<string, unknown>): string[] {
     toonBands: (field) => Number.isInteger(field) && isFiniteInRange(field, 2, 6), hatchStrength: range(0, 1), hatchScale: range(0.1, 10),
     hatchMode: (field) => field === "uv" || field === "screen", outlineThickness: range(0, 10), outlineMode: (field) => field === "screen" || field === "world",
     outlineColor: isColor, contactShadow: range(0, 1),
-  });
-  check("cliffs", environment.cliffs, {
-    enabled: (field) => typeof field === "boolean", rockColor: isColor,
-    ...Object.fromEntries(Object.entries(CLIFF_LIMITS).map(([key, [min, max]]) => [key, range(min, max)])),
   });
   return errors;
 }

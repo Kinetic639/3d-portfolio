@@ -673,7 +673,8 @@ function ConnectedToolbar({ onLayoutChange }: { onLayoutChange: (layout: EditorV
       if (selectedModel) viewport.previewActorClip(selectedModel.id, clip);
     },
     onLightingChange: (patch) => session.updateMeta("Change lighting", { environment: { ...meta.environment, lighting: { ...meta.environment.lighting, ...patch } } }),
-    onCliffsChange: (patch) => session.updateMeta("Change cliffs", { environment: { ...meta.environment, cliffs: { ...meta.environment.cliffs, ...patch } } }),
+    terrainMaterials: meta.terrainMaterials,
+    onTerrainMaterialsChange: (terrainMaterials) => session.updateMeta("Change terrain materials", { terrainMaterials }),
     onShadowsChange: (patch) => session.updateMeta("Change shadows", { environment: { ...meta.environment, shadows: { ...meta.environment.shadows, ...patch } } }),
     onSurfaceStyleChange: (patch) => session.updateMeta("Change surface style", { environment: { ...meta.environment, style: { ...meta.environment.style, ...patch } } }),
     onEntityContentChange: (key) => {

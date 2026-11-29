@@ -83,8 +83,9 @@ import { BLOCK_IDS, RENDERABLE_BLOCK_DEFINITIONS, getBlockDefinition, type Block
 import type { GridCoordinate, WorldPosition } from "@/lib/world/world-config";
 import { getShapeDefinition, getShapePitch, getShapeStateValue, setShapePitch, TERRAIN_PALETTE_SHAPE_DEFINITIONS, type ShapeCategory } from "@/lib/voxel-shapes/shape-registry";
 import { SHAPE_IDS, type CellRotation, type ShapeId } from "@/lib/voxel-shapes/shape-ids";
-import type { MapCliffs, MapEnvironment, MapLighting, MapShadows, MapSurfaceStyle, MapWind, ModelActorSettings, ModelStyleSettings, ModelWindSettings } from "@/lib/maps/map-definition";
-import { CliffsSection, EdgesSection, LightingSection, ModelStyleSection, SurfaceSection } from "./StylePanels";
+import type { MapEnvironment, MapTerrainMaterials, MapLighting, MapShadows, MapSurfaceStyle, MapWind, ModelActorSettings, ModelStyleSettings, ModelWindSettings } from "@/lib/maps/map-definition";
+import { EdgesSection, LightingSection, ModelStyleSection, SurfaceSection } from "./StylePanels";
+import { MaterialsPanel } from "./MaterialsPanel";
 import { ScatterSection } from "./ScatterSection";
 import { ActorSection } from "./ActorSection";
 import type { ScatterSettings } from "@/lib/editor/scatter";
@@ -153,7 +154,9 @@ export type EditorInspectorState = {
   onPreviewClip: (clip: string | null) => void;
   onLightingChange: (patch: Partial<MapLighting>) => void;
   onShadowsChange: (patch: Partial<MapShadows>) => void;
-  onCliffsChange: (patch: Partial<MapCliffs>) => void;
+  /** The map's terrain material cards (Materials workspace). */
+  terrainMaterials: MapTerrainMaterials | undefined;
+  onTerrainMaterialsChange: (next: MapTerrainMaterials) => void;
   onSurfaceStyleChange: (patch: Partial<MapSurfaceStyle>) => void;
   scatter: ScatterSettings;
   onScatterChange: (patch: Partial<ScatterSettings>) => void;
@@ -322,6 +325,7 @@ export type EditorViewportLayoutState = {
 const WORKSPACES: Array<{ id: EditorWorkspace; label: string }> = [
   { id: "map", label: "Map" },
   { id: "terrain", label: "Terrain" },
+  { id: "materials", label: "Materials" },
   { id: "objects", label: "Objects" },
   { id: "zones", label: "Zones" },
   { id: "navigation", label: "Navigation" },
@@ -331,6 +335,7 @@ const WORKSPACES: Array<{ id: EditorWorkspace; label: string }> = [
 const WORKSPACE_TOOLS: Record<EditorWorkspace, EditorTool[]> = {
   map: ["select", "marker"],
   terrain: ["select", "paint", "add", "erase", "raise", "lower", "flatten", "clear"],
+  materials: ["select"],
   objects: ["select", "entity"],
   zones: ["select"],
   navigation: ["select", "navigation"],
@@ -955,6 +960,10 @@ function Palette({ props, workspace, fileInputRef, setBottomTab }: { props: MapE
     );
   }
 
+  if (workspace === "materials") {
+    return <MaterialsPanel materials={props.terrainMaterials} onChange={props.onTerrainMaterialsChange} onGroup={props.onEditGroup} />;
+  }
+
   if (workspace === "map") {
     return (
       <Panel title="Map Library">
@@ -971,7 +980,6 @@ function Palette({ props, workspace, fileInputRef, setBottomTab }: { props: MapE
           <ActionButton icon="preview" className={props.renderMode === "baked" ? "active" : ""} onClick={() => props.onRenderModeChange(props.renderMode === "baked" ? "voxels" : "baked")}>{props.renderMode === "baked" ? "Show Voxels" : "Show Baked"}</ActionButton>
         </Section>
         <WindSection wind={props.environment.wind} onChange={props.onWindChange} onGroup={props.onEditGroup} />
-        <CliffsSection cliffs={props.environment.cliffs} onChange={props.onCliffsChange} onGroup={props.onEditGroup} />
         <LightingSection lighting={props.environment.lighting} onChange={props.onLightingChange} onGroup={props.onEditGroup} />
         <SurfaceSection style={props.environment.style} onChange={props.onSurfaceStyleChange} onGroup={props.onEditGroup} />
         <EdgesSection style={props.environment.style} shadows={props.environment.shadows} onStyleChange={props.onSurfaceStyleChange} onShadowsChange={props.onShadowsChange} onGroup={props.onEditGroup} />

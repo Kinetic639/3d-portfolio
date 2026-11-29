@@ -181,7 +181,8 @@ Każdy krok: przełączniki według poziomu jakości, pomiar `pnpm perf` przed i
 ### W3. Klify i skały **(Claude)**
 
 - [ ] Moduły skalne ustawiane automatycznie na uskokach terenu, z rysunkowymi krawędziami.
-  - 2026-11-29: pierwsza wersja generatora (`lib/terrain/cliffs.ts`): ściany z Stone i Mossy Stone zamieniane przy wypieku na kamienie w warstwach, ustawienia w edytorze (Map → Cliffs), podgląd w Game View. Dalej: czapka z trawy nad skałą, bardziej nieregularne bryły, widok na żywo w edytorze.
+  - 2026-11-29: pierwsza wersja generatora (`lib/terrain/cliffs.ts`): ściany z Stone i Mossy Stone zamieniane przy wypieku na kamienie w warstwach, ustawienia w edytorze (Map → Cliffs), podgląd w Game View. Dalej: bardziej nieregularne bryły, widok na żywo w edytorze.
+  - 2026-11-29: karty materiałów (zakładka Materials, `docs/terrain-engine.md`): wygląd ścian i krawędzi ustawiany per materiał zamiast wyjątków w kodzie; trawa i ziemia zwisające nad skałą.
 
 ### W4. Roślinność **(Claude)**
 

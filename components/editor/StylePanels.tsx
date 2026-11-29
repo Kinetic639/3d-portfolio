@@ -1,7 +1,6 @@
 "use client";
 
-import type { MapCliffs, MapLighting, MapShadows, MapSurfaceStyle, ModelStyleSettings } from "@/lib/maps/map-definition";
-import { CLIFF_LIMITS, DEFAULT_CLIFFS, resolveCliffs } from "@/lib/terrain/cliffs";
+import type { MapLighting, MapShadows, MapSurfaceStyle, ModelStyleSettings } from "@/lib/maps/map-definition";
 import { DEFAULT_LIGHTING, resolveLighting, resolveShadows, resolveSurfaceStyle, STYLE_LAB_LIGHTING, type ModelStyle } from "@/lib/engine/surface-style";
 import { Slider, type GroupHandler } from "./WindPanels";
 
@@ -13,7 +12,7 @@ import { Slider, type GroupHandler } from "./WindPanels";
  */
 type Change<T> = (patch: Partial<T>) => void;
 
-function Color({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+export function Color({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
   return (
     <label className="editor-color-row">
       <span>{label}</span>
@@ -23,11 +22,11 @@ function Color({ label, value, onChange }: { label: string; value: string; onCha
   );
 }
 
-function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (checked: boolean) => void }) {
+export function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (checked: boolean) => void }) {
   return <label className="editor-checkbox"><input type="checkbox" aria-label={label} checked={checked} onChange={(event) => onChange(event.target.checked)} /> {label}</label>;
 }
 
-function Choice<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: Array<[T, string]>; onChange: (value: T) => void }) {
+export function Choice<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: Array<[T, string]>; onChange: (value: T) => void }) {
   return (
     <div className="editor-preset-row" role="group" aria-label={label}>
       {options.map(([option, text]) => <button key={option} type="button" className={value === option ? "active" : ""} aria-pressed={value === option} onClick={() => onChange(option)}>{text}</button>)}
@@ -59,36 +58,6 @@ export function LightingSection({ lighting, onChange, onGroup }: { lighting: Map
       <Color label="Sky colour" value={state.skyColor} onChange={(skyColor) => onChange({ skyColor })} />
       <Color label="Ground colour" value={state.groundColor} onChange={(groundColor) => onChange({ groundColor })} />
       <p className="editor-muted">Lights the terrain and the models. Only the sun&apos;s direction matters.</p>
-    </details>
-  );
-}
-
-/** The cliff generator's settings (lib/terrain/cliffs.ts). They apply when the map is baked: Game View or Show Baked shows them. */
-export function CliffsSection({ cliffs, onChange, onGroup }: { cliffs: MapCliffs | undefined; onChange: Change<MapCliffs>; onGroup: GroupHandler }) {
-  const state = resolveCliffs(cliffs);
-  const slider = (key: keyof typeof CLIFF_LIMITS, label: string, step: number, digits = 2) => (
-    <Slider label={label} value={state[key]} min={CLIFF_LIMITS[key][0]} max={CLIFF_LIMITS[key][1]} step={step} digits={digits} onGroup={onGroup} groupLabel={label}
-      onChange={(value) => onChange({ [key]: value })} />
-  );
-  return (
-    <details open className="editor-inspector-section" aria-label="Cliffs">
-      <summary>Cliffs</summary>
-      <Toggle label="Build rock on walls" checked={state.enabled} onChange={(enabled) => onChange({ enabled })} />
-      {slider("stoneSize", "Stone length", 0.05)}
-      {slider("courseHeight", "Course height", 0.05)}
-      {slider("depth", "Depth (in and out)", 0.01)}
-      {slider("gap", "Gap", 0.005, 3)}
-      {slider("bevel", "Bevel", 0.01)}
-      {slider("roughness", "Roughness", 0.01)}
-      {slider("capOverhang", "Top overhang", 0.01)}
-      {slider("minHeight", "Lowest wall (blocks)", 1, 0)}
-      {slider("grassLip", "Grass lip", 0.01)}
-      {slider("lipRaggedness", "Lip raggedness", 0.01)}
-      {slider("soilBand", "Soil band", 0.01)}
-      {slider("seed", "Seed", 1, 0)}
-      <Color label="Rock colour" value={state.rockColor} onChange={(rockColor) => onChange({ rockColor })} />
-      <button type="button" onClick={() => onChange({ ...DEFAULT_CLIFFS, enabled: state.enabled })}>Reset to defaults</button>
-      <p className="editor-muted">Walls of Stone and Mossy Stone become rock when the map is baked; one block of Ground or Dirt on top becomes a lip of grass (or soil) over it. Game View shows the result.</p>
     </details>
   );
 }

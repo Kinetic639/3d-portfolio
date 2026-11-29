@@ -1797,3 +1797,33 @@
   align-items: end;
   gap: 0.45rem;
 }
+
+/* Materials workspace: the list of material cards. */
+.editor-material-list {
+  display: grid;
+  gap: 2px;
+  margin: 0.4rem 0;
+}
+
+.editor-material-list button {
+  display: grid;
+  gap: 1px;
+  text-align: left;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  padding: 0.3rem 0.45rem;
+  color: inherit;
+  background: rgba(255, 255, 255, 0.03);
+  font: inherit;
+  cursor: pointer;
+}
+
+.editor-material-list button.active {
+  border-color: rgba(120, 180, 255, 0.6);
+  background: rgba(120, 180, 255, 0.12);
+}
+
+.editor-material-list small {
+  opacity: 0.65;
+  font-size: 0.72rem;
+}

@@ -4,7 +4,8 @@ import { GROUND_UNITS, NO_GROUND } from "@/lib/engine/world-query";
 import { createLoadedMapState, type MapDefinition } from "@/lib/maps/map-definition";
 import { buildSurfaceChunkMesh, collectSurfaceCells } from "@/lib/terrain/surface-mesher";
 import { getShapeFaces, type SurfaceCell } from "@/lib/terrain/surface-faces";
-import { buildCliffs, resolveCliffs, wallKey, type CliffMesh, type WallDirection } from "@/lib/terrain/cliffs";
+import { buildCliffs, wallKey, type CliffMesh, type WallDirection } from "@/lib/terrain/cliffs";
+import { resolveTerrainMaterials } from "@/lib/terrain/terrain-materials";
 import type { VoxelWorld } from "@/lib/world/voxel-world";
 import { getChunkCounts } from "@/lib/world/world-config";
 import {
@@ -50,9 +51,9 @@ export async function bakeMap(definition: MapDefinition): Promise<BakeResult> {
     .flatMap((zone) => zoneRegions(world, zone.numericId));
   const live = (x: number, z: number) => voxelZones.some(({ live: region }) => x >= region.minX && x <= region.maxX && z >= region.minZ && z <= region.maxZ);
 
-  // Rock on the walls, when the map has cliffs on: the flat faces it replaces are left out below.
-  const cliffSettings = resolveCliffs(definition.environment.cliffs);
-  const cliffs: CliffMesh | null = cliffSettings.enabled ? buildCliffs(world, cliffSettings) : null;
+  // Walls and lips from the material cards, when the map has them on: the flat faces they replace are left out below.
+  const materials = resolveTerrainMaterials(definition.terrainMaterials);
+  const cliffs: CliffMesh | null = materials.enabled ? buildCliffs(world, materials) : null;
   const keep = (cell: SurfaceCell) => {
     if (!cliffs || cliffs.replaced.size === 0) return cell;
     const shapeFaces = getShapeFaces(cell.shapeId, cell.rotation, cell.state);
