@@ -9,7 +9,7 @@ export default defineConfig({
   },
   test: {
     environment: "node",
-    exclude: ["temp/**", "e2e/**", "**/node_modules/**", "**/.next/**"],
+    exclude: ["temp/**", "e2e/**", ".claude/**", "**/node_modules/**", "**/.next/**"],
     globals: false,
     testTimeout: 20000,
   },
