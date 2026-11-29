@@ -85,3 +85,27 @@ describe("cliff generator at the map's edge", () => {
     expect(buildCliffs(world(blocks), settings).replaced.size).toBe(0);
   });
 });
+
+describe("cliff generator with soil on top", () => {
+  /** The stone wall with one layer of Ground on top (y 3). */
+  const capped = () => [...wall(), ...wall().filter(([, y]) => y === 2).map(([x, , z]) => [x, 3, z, BLOCK_IDS.Ground] as [number, number, number, number])];
+
+  it("takes in the soil block's side, and hangs a lip of grass over the rock", () => {
+    const bare = buildCliffs(world(wall()), settings);
+    const mesh = buildCliffs(world(capped()), settings);
+    expect(mesh.replaced.has(wallKey(4, 3, 5, "px"))).toBe(true);
+    expect(mesh.replaced.size).toBe(bare.replaced.size + 5 * 2 + 2);
+    // The lip reaches out beyond the wall at the top of the soil block (y 4), by about grassLip.
+    let reach = -Infinity;
+    for (let index = 0; index < mesh.positions.length; index += 3) {
+      if (mesh.positions[index + 1] > 3.9) reach = Math.max(reach, mesh.positions[index]);
+    }
+    expect(reach).toBeGreaterThan(-1 + settings.grassLip * 0.25);
+    expect(reach).toBeLessThanOrEqual(-1 + settings.grassLip + 0.05);
+  });
+
+  it("leaves soil that is not on rock, or two blocks deep, as it is", () => {
+    const twoDeep = [...capped(), ...wall().filter(([, y]) => y === 2).map(([x, , z]) => [x, 4, z, BLOCK_IDS.Ground] as [number, number, number, number])];
+    expect(buildCliffs(world(twoDeep), settings).replaced.has(wallKey(4, 3, 5, "px"))).toBe(false);
+  });
+});

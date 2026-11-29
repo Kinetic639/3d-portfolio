@@ -82,10 +82,13 @@ export function CliffsSection({ cliffs, onChange, onGroup }: { cliffs: MapCliffs
       {slider("roughness", "Roughness", 0.01)}
       {slider("capOverhang", "Top overhang", 0.01)}
       {slider("minHeight", "Lowest wall (blocks)", 1, 0)}
+      {slider("grassLip", "Grass lip", 0.01)}
+      {slider("lipRaggedness", "Lip raggedness", 0.01)}
+      {slider("soilBand", "Soil band", 0.01)}
       {slider("seed", "Seed", 1, 0)}
       <Color label="Rock colour" value={state.rockColor} onChange={(rockColor) => onChange({ rockColor })} />
       <button type="button" onClick={() => onChange({ ...DEFAULT_CLIFFS, enabled: state.enabled })}>Reset to defaults</button>
-      <p className="editor-muted">Walls of Stone and Mossy Stone become rock when the map is baked. Game View shows the result.</p>
+      <p className="editor-muted">Walls of Stone and Mossy Stone become rock when the map is baked; one block of Ground or Dirt on top becomes a lip of grass (or soil) over it. Game View shows the result.</p>
     </details>
   );
 }

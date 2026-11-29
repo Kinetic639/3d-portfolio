@@ -112,7 +112,7 @@ Changing the file layout means raising `BAKE_FORMAT_VERSION` in `lib/bake/baked-
 
 The map's blocks stay the shape; the bake dresses the walls (`lib/terrain/cliffs.ts`, roadmap W2/W3).
 
-1. Build the shape with blocks. Walls that should become rock: **Stone** or **Mossy Stone** (moss shows on the ledges). Other blocks stay flat block faces.
+1. Build the shape with blocks. Walls that should become rock: **Stone** or **Mossy Stone** (moss shows on the ledges). One layer of **Ground** (or Dirt) on top becomes a lip of grass hanging over the rock. Other walls stay flat block faces.
 2. **Map** tab → **Cliffs** → tick **Build rock on walls**. The settings are saved in the map (`environment.cliffs` in map.json).
 3. **Game View** (top toolbar) bakes the map as it is and shows the rock. **Restore Editor** goes back to the blocks.
 4. Change a setting, Game View again, compare.
@@ -127,6 +127,9 @@ The map's blocks stay the shape; the bake dresses the walls (`lib/terrain/cliffs
 | Roughness | How much a stone's front face tilts: flat slabs at 0 |
 | Top overhang | How far the stones along the top edge hang over it |
 | Lowest wall | Walls lower than this many blocks stay flat |
+| Grass lip | Where one block of Ground or Dirt tops a rock wall: how far the grass (or soil) hangs over the rock |
+| Lip raggedness | How uneven the lip's edge is: tufts of the same reach at 0, very different at 1 |
+| Soil band | A strip of soil between the rock and the grass; 0: rock right under the grass |
 | Seed | Another layout of the same stones |
 | Rock colour | Base colour; each stone varies a little around it |
 

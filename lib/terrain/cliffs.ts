@@ -38,6 +38,12 @@ export type MapCliffs = {
   capOverhang?: number;
   /** Walls lower than this many blocks stay flat block faces. */
   minHeight?: number;
+  /** Where Ground or Dirt tops a rock wall: how far the grass hangs over the rock, in blocks. */
+  grassLip?: number;
+  /** How ragged the grass's edge is, 0-1: an even edge at 0, tufts of very different reach at 1. */
+  lipRaggedness?: number;
+  /** A strip of soil under the grass, in blocks; 0: the rock starts right under the grass. */
+  soilBand?: number;
   /** Rock colour (moss is added on Mossy Stone). */
   rockColor?: string;
   /** Changes the layout of the stones without changing anything else. */
@@ -56,6 +62,9 @@ export const DEFAULT_CLIFFS: CliffSettings = {
   roughness: 0.06,
   capOverhang: 0.15,
   minHeight: 1,
+  grassLip: 0.2,
+  lipRaggedness: 0.5,
+  soilBand: 0.1,
   rockColor: "#8c877d",
   seed: 1,
 };
@@ -70,6 +79,9 @@ export const CLIFF_LIMITS: Record<Exclude<keyof MapCliffs, "enabled" | "rockColo
   roughness: [0, 0.3],
   capOverhang: [0, 0.6],
   minHeight: [1, 16],
+  grassLip: [0, 0.6],
+  lipRaggedness: [0, 1],
+  soilBand: [0, 0.6],
   seed: [0, 9999],
 };
 
@@ -77,6 +89,9 @@ export const resolveCliffs = (cliffs: MapCliffs | undefined): CliffSettings => (
 
 /** Blocks whose walls become rock. */
 export const ROCK_BLOCKS: ReadonlySet<number> = new Set([BLOCK_IDS.Stone, BLOCK_IDS.MossyStone]);
+
+/** Blocks that top a rock wall as soil: their side becomes rock, a strip of soil and a lip of grass (Ground) or soil (Dirt). */
+export const SOIL_BLOCKS: ReadonlySet<number> = new Set([BLOCK_IDS.Ground, BLOCK_IDS.Dirt, BLOCK_IDS.ZoneGround]);
 
 /** What the generator reads: the map's blocks. A VoxelWorld is one. */
 export type CliffBlockSource = {
@@ -147,6 +162,9 @@ function parseColor(hex: string): [number, number, number] {
 }
 
 const MOSS: [number, number, number] = [srgbToLinear(0.36), srgbToLinear(0.47), srgbToLinear(0.2)];
+/** Averages of the grass-top and dirt textures, so the lip matches the ground it hangs from. */
+const GRASS = parseColor("#588520");
+const SOIL = parseColor("#754a28");
 
 /** One wall plane: every exposed rock face that looks the same way from the same block boundary. */
 type Plane = {
@@ -154,7 +172,7 @@ type Plane = {
   /** The boundary's coordinate across the wall (x for x-facing walls, z for z-facing), in grid units. */
   across: number;
   /** Per column along the wall (grid x or z): runs of exposed rock rows [bottom, top) and whether each is mossy. */
-  columns: Map<number, Array<{ bottom: number; top: number; mossy: boolean; capped: boolean }>>;
+  columns: Map<number, Array<{ bottom: number; top: number; mossy: boolean; capped: boolean; soilTop: number | null; grass: boolean }>>;
 };
 
 class MeshWriter {
@@ -234,10 +252,20 @@ export function buildCliffs(source: CliffBlockSource, settings: CliffSettings, r
             }
             // A cap where nothing stands on top of the wall.
             const capped = !isFullSolid(source, x, top, z);
+            // One block of soil on top, open above and in front: it becomes part of the cliff, under a lip of grass.
+            const soil = !capped && SOIL_BLOCKS.has(source.getBlock(x, top, z)) && source.getShape(x, top, z) === SHAPE_IDS.CUBE
+              && isOpen(source, x + direction.dx, top, z + direction.dz) && !isFullSolid(source, x, top + 1, z);
             const runs = plane.columns.get(along) ?? [];
-            runs.push({ bottom: runStart, top, mossy, capped });
+            runs.push({
+              bottom: runStart,
+              top: soil ? top + 1 - Math.min(0.9, settings.soilBand + settings.grassLip * 0.4) : top,
+              mossy, capped,
+              soilTop: soil ? top + 1 : null,
+              grass: soil && source.getBlock(x, top, z) !== BLOCK_IDS.Dirt,
+            });
             plane.columns.set(along, runs);
             for (let row = runStart; row < top; row += 1) replaced.add(wallKey(x, row, z, direction.id));
+            if (soil) replaced.add(wallKey(x, top, z, direction.id));
           }
           runStart = null;
         }
@@ -356,7 +384,44 @@ export function buildCliffs(source: CliffBlockSource, settings: CliffSettings, r
       for (const run of columnsAt(a)) {
         writer.quadFacing(point(a, run.bottom, back), point(a + 1, run.bottom, back), point(a + 1, run.top, back), point(a, run.top, back), dark, outward);
         writer.quadFacing(point(a, run.bottom, back), point(a + 1, run.bottom, back), point(a + 1, run.bottom, 0.02), point(a, run.bottom, 0.02), dark, [0, 1, 0]);
-        if (!run.capped) writer.quadFacing(point(a, run.top, back), point(a + 1, run.top, back), point(a + 1, run.top, 0.02), point(a, run.top, 0.02), dark, [0, -1, 0]);
+        if (!run.capped && run.soilTop === null) writer.quadFacing(point(a, run.top, back), point(a + 1, run.top, back), point(a + 1, run.top, 0.02), point(a, run.top, 0.02), dark, [0, -1, 0]);
+      }
+    }
+
+    // Soil on top: a strip of soil from the rock up to the grass, and the lip, tuft by tuft along the edge.
+    const soilColor = SOIL.map((value) => Math.round(value * 0.75 * 255));
+    for (const a of along) {
+      for (const run of columnsAt(a)) {
+        if (run.soilTop === null) continue;
+        const soilTop = run.soilTop;
+        writer.quadFacing(point(a, run.top, -0.03), point(a + 1, run.top, -0.03), point(a + 1, soilTop, -0.03), point(a, soilTop, -0.03), soilColor, outward);
+        writer.quadFacing(point(a, run.top, back), point(a + 1, run.top, back), point(a + 1, run.top, -0.03), point(a, run.top, -0.03), soilColor, [0, 1, 0]);
+        if (settings.grassLip <= 0) continue;
+        // Does the lip carry on round the column's ends (a free end or an outer corner), or stop (the wall carries on)?
+        const freeBefore = !columnsAt(a - 1).some((other) => other.soilTop === soilTop) && !solidBeside(a - 1, soilTop - 0.5);
+        const freeAfter = !columnsAt(a + 1).some((other) => other.soilTop === soilTop) && !solidBeside(a + 1, soilTop - 0.5);
+        let start = a - (freeBefore ? settings.grassLip : 0);
+        const end = a + 1 + (freeAfter ? settings.grassLip : 0);
+        let tuft = 0;
+        while (start < end - 1e-6) {
+          const random = (salt: number) => hash(seed, a, soilTop, tuft, salt);
+          const width = Math.min(end - start, 0.22 + 0.25 * random(1));
+          const reach = settings.grassLip * (1 - settings.lipRaggedness * 0.7 * random(2));
+          const hang = 0.06 + (0.08 + settings.lipRaggedness * 0.16) * random(3);
+          const blade = run.grass ? GRASS : SOIL;
+          const shade = 0.88 + 0.22 * random(4);
+          const color = blade.map((value) => Math.round(Math.min(1, value * shade) * 255));
+          addStone(writer, point, flip, {
+            // A touch above the ground's own top face, so the two never fight over the same pixels.
+            a0: start, a1: start + width, y0: soilTop - hang, y1: soilTop + 0.012,
+            front: reach, back: -0.1,
+            bevel: Math.min(0.05, width * 0.3, hang * 0.4),
+            tilt: [0, 1, 2, 3].map((corner) => (random(5 + corner) * 2 - 1) * 0.03),
+            color, moss: color,
+          });
+          start += width;
+          tuft += 1;
+        }
       }
     }
   }
