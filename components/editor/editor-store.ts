@@ -48,6 +48,8 @@ export type EditorUiState = {
   layers: EditorLayerState[];
   preferences: EditorViewPreferences;
   cleanPreview: boolean;
+  /** Game preview: clean preview of a bake of the map as it is now, with the visitor's sky, fog and view. */
+  gamePreview: boolean;
   angleLocked: boolean;
   minZoomDistance: number;
   navigationNodeType: NavigationNodeType;
@@ -111,6 +113,7 @@ export function createEditorStore(preferences: EditorViewPreferences = DEFAULT_E
     layers,
     preferences,
     cleanPreview: false,
+    gamePreview: false,
     angleLocked: false,
     minZoomDistance: 22,
     navigationNodeType: "walk",

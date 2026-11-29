@@ -161,6 +161,13 @@ export class Environment {
 
   private viewDistance = 0;
 
+  /** Fog out of reach (uniform values only: materials keep the one shader variant with fog). */
+  hideFog() {
+    if (!this.fog) return;
+    this.fog.near = 1e6;
+    this.fog.far = 2e6;
+  }
+
   /** Fits the fog to the camera's distance from what it looks at. Uniform values only. */
   fitFog(viewDistance: number) {
     if (!this.fog) return;

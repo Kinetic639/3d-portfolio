@@ -505,6 +505,7 @@ function ConnectedToolbar({ onLayoutChange }: { onLayoutChange: (layout: EditorV
     activeShapeState: settings.shapeState,
     layerStates: state.layers,
     cleanPreview: state.cleanPreview,
+    gamePreview: state.gamePreview,
     navigationNodeType: state.navigationNodeType,
     navigationNodeCount: meta.navigation.nodes.length,
     navigationEdgeCount: meta.navigation.edges.length,
@@ -640,6 +641,18 @@ function ConnectedToolbar({ onLayoutChange }: { onLayoutChange: (layout: EditorV
       if (store.getState().cleanPreview === cleanPreview) return;
       store.setState({ cleanPreview });
       viewport.setCleanPreview(cleanPreview);
+      // Leaving the clean preview leaves the game preview too, back to the voxels.
+      if (!cleanPreview && store.getState().gamePreview) {
+        store.setState({ gamePreview: false });
+        viewport.setGamePreview(false);
+        setTerrainView(editor, "voxels");
+      }
+    },
+    onGamePreviewChange: (gamePreview) => {
+      if (store.getState().gamePreview === gamePreview) return;
+      store.setState({ gamePreview });
+      viewport.setGamePreview(gamePreview);
+      setTerrainView(editor, gamePreview ? "baked" : "voxels");
     },
     environment: meta.environment,
     onWindChange: (patch) => session.updateMeta("Change wind", { environment: { ...meta.environment, wind: { ...meta.environment.wind, ...patch } } }),

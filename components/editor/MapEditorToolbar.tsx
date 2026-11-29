@@ -211,6 +211,7 @@ export type EditorInspectorState = {
   activeShapeState: number;
   layerStates: EditorLayerState[];
   cleanPreview: boolean;
+  gamePreview: boolean;
   navigationNodeType: NavigationNodeType;
   navigationNodeCount: number;
   navigationEdgeCount: number;
@@ -295,6 +296,8 @@ export type MapEditorToolbarProps = EditorInspectorState & {
   onLayerVisibilityChange: (id: EditorLayerId, visible: boolean) => void;
   onLayerLockChange: (id: EditorLayerId, locked: boolean) => void;
   onCleanPreviewChange: (enabled: boolean) => void;
+  /** Game preview: a bake of the map as it is now, as the visitor sees it (sky, fog, view). */
+  onGamePreviewChange: (enabled: boolean) => void;
   onEntityContentChange: (key: string) => void;
   onZoneContentChange: (numericId: number, key: string) => void;
   onZoneKindChange: (numericId: number, kind: "area" | "minigame", minigameId: string | null) => void;
@@ -423,6 +426,10 @@ export default function MapEditorToolbar(props: MapEditorToolbarProps) {
     }));
   };
   const toggleCleanPreview = () => setLayout((current) => ({ ...current, cleanPreview: !current.cleanPreview }));
+  const openGamePreview = () => {
+    props.onGamePreviewChange(true);
+    setLayout((current) => ({ ...current, cleanPreview: true }));
+  };
   const resetLayout = () => setLayout(resetEditorLayout());
   const deselect = () => props.onToolChange("select");
   const validateMap = () => patchLayout({ activeBottomTab: "validation" });
@@ -521,6 +528,7 @@ export default function MapEditorToolbar(props: MapEditorToolbarProps) {
   if (layout.cleanPreview) {
     return (
       <div className="editor-clean-restore">
+        {props.gamePreview ? <span className="editor-clean-restore__label">Game view{props.renderMode === "baked" ? "" : " · baking…"}</span> : null}
         <ActionButton icon="layout" onClick={toggleCleanPreview}>Restore Editor</ActionButton>
       </div>
     );
@@ -554,7 +562,7 @@ export default function MapEditorToolbar(props: MapEditorToolbarProps) {
         }))}
         onCloseEditor={props.onClose}
       />
-      <MainToolbar props={props} commands={commands} layout={layout} setWorkspace={setWorkspace} toggleCleanPreview={toggleCleanPreview} />
+      <MainToolbar props={props} commands={commands} layout={layout} setWorkspace={setWorkspace} toggleCleanPreview={toggleCleanPreview} openGamePreview={openGamePreview} />
       <ToolRail
         workspace={layout.activeWorkspace}
         activeTool={props.tool}
@@ -741,7 +749,7 @@ function SettingsMenuSettings({ props }: { props: MapEditorToolbarProps }) {
   );
 }
 
-function MainToolbar({ props, commands, layout, setWorkspace, toggleCleanPreview }: { props: MapEditorToolbarProps; commands: EditorCommand[]; layout: ReturnType<typeof createDefaultEditorLayout>; setWorkspace: (workspace: string) => void; toggleCleanPreview: () => void }) {
+function MainToolbar({ props, commands, layout, setWorkspace, toggleCleanPreview, openGamePreview }: { props: MapEditorToolbarProps; commands: EditorCommand[]; layout: ReturnType<typeof createDefaultEditorLayout>; setWorkspace: (workspace: string) => void; toggleCleanPreview: () => void; openGamePreview: () => void }) {
   return (
     <div className="editor-main-toolbar" onPointerDown={(event) => event.stopPropagation()}>
       <div className="editor-map-chip">
@@ -759,6 +767,7 @@ function MainToolbar({ props, commands, layout, setWorkspace, toggleCleanPreview
       </div>
       <IconButton command={commands.find((command) => command.id === "file.save-draft")} />
       <ActionButton icon="preview" className={layout.cleanPreview ? "active" : ""} title="Clean Preview (Shift+Space)" onClick={toggleCleanPreview}>Preview</ActionButton>
+      <ActionButton icon="preview" title="Game View: bakes the map as it is now and shows it as the visitor sees it (sky, fog, camera)" onClick={openGamePreview}>Game View</ActionButton>
       <button type="button" onClick={() => commands.find((command) => command.id === "map.validate")?.execute()}>
         <EditorIcon name={props.validationSummary.length ? "warning" : "validate"} />
         {props.validationSummary.length ? `${props.validationSummary.length} issues` : "Valid"}

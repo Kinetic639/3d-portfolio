@@ -124,6 +124,7 @@ Changing the file layout means raising `BAKE_FORMAT_VERSION` in `lib/bake/baked-
 | Save | **Ctrl+S** (or the save button) writes `maps/<id>/map.json`. Validation runs first; issues are listed under Reports → Validation |
 | Maps | **Map** tab: load, New Map, Duplicate Map, Import, Export, Revert; File menu: Rename |
 | Bake | **Map** tab → Bake: Bake Map writes `maps/<id>/baked`; Show Baked previews a bake of the current state |
+| See it as the visitor will | **Game View** in the top toolbar: bakes the map as it is now (unsaved edits included, nothing is written), hides the editor and shows it with the visitor's sky, fog and starting camera. **Restore Editor** goes back to the voxels and the tools |
 | Clean view | **Preview** (or **Shift+Space**) hides the editor and its overlays; Restore Editor brings them back. **Ctrl+P** searches commands |
 
 View options (grid lines and their colour, hiding terrain materials, hiding objects, background colour, closest zoom) are in the View menu; mouse sensitivity in Settings. They, the dock sizes and the layers persist in the browser.
