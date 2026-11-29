@@ -2,11 +2,16 @@ import * as THREE from "three";
 import type { TerrainChunkBuffers } from "./terrain-chunk";
 
 /**
- * The look of voxel terrain: textured blocks under one fixed light, and the
- * reveal that grows each cell out of the loader platform.
+ * The look of voxel terrain: textured blocks in the world's stylized light,
+ * and the reveal that grows each cell out of the loader platform.
  *
- * The shading is the original project's, kept line for line where it decides
- * what a pixel looks like. What changed is how the data gets there:
+ * Light (docs/roadmap.md, W1): the scene's own sun and sky, as the models
+ * get them, with a toon terminator: a soft but definite edge between light
+ * and shade, and shade coloured by the sky light (cool by day), not grey.
+ * Cast shadows take away only the sun, so they are the same colour as shade.
+ * Then the world's grade (grade.ts) and its fog, like every other material.
+ *
+ * How the data gets there:
  *
  * - one texture array instead of nine strips: one sampler, and each tile has
  *   its own mipmaps, so distant terrain is smooth instead of noisy while
@@ -21,10 +26,6 @@ export type TerrainUniforms = {
   uTime: { value: number };
   /** 0-1: how strongly the loader platform bobs. */
   uLoaderMotion: { value: number };
-  /** Day and night (day-night.ts): multiplies the terrain's light; white by day. */
-  uLightTint: { value: THREE.Color };
-  /** Added to every pixel; the original's warm lift by day. */
-  uLightGlow: { value: THREE.Color };
 };
 
 /**
@@ -56,8 +57,6 @@ export function createTerrainUniforms(): TerrainUniforms {
     uExpansionProgress: { value: REVEAL_COMPLETE },
     uTime: { value: 0 },
     uLoaderMotion: { value: 0 },
-    uLightTint: { value: new THREE.Color(1, 1, 1) },
-    uLightGlow: { value: new THREE.Color(0.035, 0.028, 0.018) },
   };
 }
 
@@ -137,6 +136,7 @@ const VERTEX_SHADER = /* glsl */ `
   // Shadows from models and prefabs, when the map has them (three.js's own shadow code).
   #include <common>
   #include <shadowmap_pars_vertex>
+  #include <fog_pars_vertex>
 
   uniform float uExpansionProgress;
   uniform float uTime;
@@ -188,7 +188,9 @@ const VERTEX_SHADER = /* glsl */ `
     vUvRotation = mod(aTex.z, 4.0);
     vUvMirror = step(3.5, aTex.z);
 
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(grownPosition, 1.0);
+    vec4 mvPosition = modelViewMatrix * vec4(grownPosition, 1.0);
+    gl_Position = projectionMatrix * mvPosition;
+    #include <fog_vertex>
 
     vec4 worldPosition = modelMatrix * vec4(grownPosition, 1.0);
     vec3 transformedNormal = normalMatrix * normal;
@@ -203,9 +205,8 @@ const FRAGMENT_SHADER = /* glsl */ `
   #include <lights_pars_begin>
   #include <shadowmap_pars_fragment>
   #include <shadowmask_pars_fragment>
+  #include <fog_pars_fragment>
   uniform sampler2DArray uAtlas;
-  uniform vec3 uLightTint;
-  uniform vec3 uLightGlow;
   // Layer of each texture kind's first tile, indexed by kind - 1.
   uniform float uKindLayer[${TILE_ROWS.length}];
 
@@ -247,13 +248,24 @@ const FRAGMENT_SHADER = /* glsl */ `
       base = texture(uAtlas, vec3(transformUv(vUv), layer)).rgb;
       base *= mix(0.94, 1.06, vVariation);
     }
-    vec3 lightDirection = normalize(vec3(0.35, 0.8, 0.42));
-    float light = clamp(dot(normalize(vNormal), lightDirection), 0.0, 1.0);
-    // By day (tint white, the original's glow) exactly the original's light; dusk and night recolour it.
-    vec3 color = base * (0.48 + light * 0.52) * uLightTint;
-    color += uLightGlow;
-    // 1 outside shadows and when the map has none; the light's shadow intensity sets how dark.
-    color *= getShadowMask();
+    vec3 normal = normalize(vNormal);
+    // Sky light: shade gets its colour (and the sides lean towards the ground colour).
+    vec3 irradiance = ambientLightColor;
+    #if NUM_HEMI_LIGHTS > 0
+    for (int i = 0; i < NUM_HEMI_LIGHTS; i++) irradiance += getHemisphereLightIrradiance(hemisphereLights[i], normal);
+    #endif
+    // The sun (then the moon): a toon edge, and a little of the form inside the light.
+    vec3 direct = vec3(0.0);
+    #if NUM_DIR_LIGHTS > 0
+    for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
+      float facing = dot(normal, directionalLights[i].direction);
+      direct += directionalLights[i].color * smoothstep(-0.02, 0.22, facing) * mix(0.8, 1.0, clamp(facing, 0.0, 1.0));
+    }
+    #endif
+    // 1 outside shadows and when the map has none; cast shadows take only the sun away.
+    direct *= getShadowMask();
+    // As three.js's own diffuse (Lambert's 1 / pi), so terrain and models under the same lights match.
+    vec3 color = base * (irradiance + direct) * RECIPROCAL_PI;
 
     #ifdef EDITOR_VIEW
     if (uGridLines > 0.5) {
@@ -265,14 +277,17 @@ const FRAGMENT_SHADER = /* glsl */ `
     #endif
 
     gl_FragColor = vec4(color, 1.0);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+    #include <fog_fragment>
   }
 `;
 
 export function createTerrainMaterial(uniforms: TerrainUniforms, atlas: THREE.Texture = getTerrainAtlas().texture, editor?: EditorTerrainUniforms) {
   return new THREE.ShaderMaterial({
-    // Light uniforms only for the shadow maps: the terrain keeps the original's own fixed light.
     lights: true,
-    uniforms: { ...THREE.UniformsUtils.merge([THREE.UniformsLib.lights]), ...uniforms, ...editor, uAtlas: { value: atlas }, uKindLayer: { value: KIND_FIRST_LAYER } },
+    fog: true,
+    uniforms: { ...THREE.UniformsUtils.merge([THREE.UniformsLib.lights, THREE.UniformsLib.fog]), ...uniforms, ...editor, uAtlas: { value: atlas }, uKindLayer: { value: KIND_FIRST_LAYER } },
     defines: editor ? { EDITOR_VIEW: 1 } : {},
     vertexShader: VERTEX_SHADER,
     fragmentShader: FRAGMENT_SHADER,

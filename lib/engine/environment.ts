@@ -21,8 +21,15 @@ export type EnvironmentUniforms = {
   uDaylight: { value: number };
 };
 
-/** Background of the original project; its lighting is DEFAULT_LIGHTING in surface-style.ts. */
-const ORIGINAL_BACKGROUND = "#edf1ed";
+/** The day sky behind the world: a light, cool haze that distant ground fades into (W1). */
+export const DAY_HAZE = "#bfd6dc";
+
+/**
+ * Fog, in multiples of the camera's distance to what it looks at: what the
+ * visitor looks at is always clear, the far side of the view hazes, and the
+ * edge of the map dissolves into the sky instead of ending at a line.
+ */
+export const FOG = { from: 1.3, to: 3.6 };
 
 export class Environment {
   readonly uniforms: EnvironmentUniforms = {
@@ -32,7 +39,9 @@ export class Environment {
   readonly sun = new THREE.DirectionalLight("#ffffff", 1.2);
   /** Sky light. White over white is exactly the original's ambient light; the style lab tints it. */
   readonly sky = new THREE.HemisphereLight("#ffffff", "#ffffff", 0.9);
-  readonly background = new THREE.Color(ORIGINAL_BACKGROUND);
+  readonly background = new THREE.Color(DAY_HAZE);
+  /** Same colour as the sky, at all times; null when the scene has none (the editor). */
+  readonly fog: THREE.Fog | null;
   private lighting: LightingState = resolveLighting(undefined);
   private shadows: ShadowState = resolveShadows(undefined);
   /** Unit vector towards the sun. */
@@ -46,14 +55,17 @@ export class Environment {
   readonly skyState = createSkyState();
   /** Bumped whenever skyState changes, so the engine copies it to the terrain only then. */
   skyVersion = 0;
-  private readonly dayBackground = new THREE.Color(ORIGINAL_BACKGROUND);
+  private readonly dayBackground = new THREE.Color(DAY_HAZE);
   /** 0 day, 1 night, and a switch in progress between them. */
   private night = 0;
   private dayNight: { from: number; to: number; elapsed: number } | null = null;
   /** Which way time runs through the current or last switch: the sun sets in the west and rises in the east. */
   private path: SkyPath = "dusk";
 
-  constructor(scene: THREE.Scene) {
+  /** `fog`: the visitor's world has it; the editor shows the map without. */
+  constructor(scene: THREE.Scene, options: { fog?: boolean } = {}) {
+    this.fog = options.fog ? new THREE.Fog(this.background.getHex(), 1, 2) : null;
+    scene.fog = this.fog;
     scene.add(this.sun, this.sun.target, this.sky);
     this.sun.shadow.camera.near = 1;
     this.sun.shadow.camera.far = 400;
@@ -92,6 +104,7 @@ export class Environment {
     this.sky.color.copy(sky.skyColor);
     this.sky.groundColor.copy(sky.groundColor);
     this.background.copy(sky.background);
+    this.fog?.color.copy(sky.background);
     this.sun.shadow.intensity = this.shadows.strength * sky.shadowFactor;
     this.placeSun(this.shadowFocus, this.viewDistance);
     this.skyVersion += 1;
@@ -147,6 +160,13 @@ export class Environment {
   }
 
   private viewDistance = 0;
+
+  /** Fits the fog to the camera's distance from what it looks at. Uniform values only. */
+  fitFog(viewDistance: number) {
+    if (!this.fog) return;
+    this.fog.near = viewDistance * FOG.from;
+    this.fog.far = viewDistance * FOG.to;
+  }
 
   private placeSun(focus: THREE.Vector3, viewDistance: number) {
     const camera = this.sun.shadow.camera;

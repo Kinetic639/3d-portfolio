@@ -5,6 +5,7 @@ import { CameraRig, VISITOR_CAMERA } from "@/lib/engine/camera-rig";
 import { buildEntityLayer, type EntityLayer } from "@/lib/engine/entity-meshes";
 import { POP_COMPLETE } from "@/lib/engine/entry-sequence";
 import { Environment } from "@/lib/engine/environment";
+import { configureWorldRenderer } from "@/lib/engine/grade";
 import { ModelWindRegistry } from "@/lib/engine/model-wind";
 import { ModelStyleRegistry } from "@/lib/engine/model-style";
 import { resolveActor } from "@/lib/engine/actor";
@@ -270,6 +271,8 @@ export class EditorViewport {
 
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    // The world's grade, so the editor shows the colours the visitor sees (fog is left out while editing).
+    configureWorldRenderer(this.renderer);
     this.environment = new Environment(this.scene);
 
     this.rig = new CameraRig(canvas, { onChange: () => this.invalidate(), ...EDITOR_CAMERA, minDistance: view.minDistance, initialDistance: 90, pitchDegrees: 35, yawDegrees: 45 });

@@ -7,6 +7,7 @@ import { CameraRig, VISITOR_CAMERA } from "./camera-rig";
 import { buildEntityLayer, type EntityLayer } from "./entity-meshes";
 import { ENTRY_SECONDS, FOCUS_SECONDS, loaderView, POP_COMPLETE, rehearsalTimes, sampleEntry, WAVE_UNITS_PER_SECOND, WAVE_WINDOW, type EntryPlan } from "./entry-sequence";
 import { Environment } from "./environment";
+import { configureWorldRenderer } from "./grade";
 import { LoaderBeacon } from "./loader-beacon";
 import { MinigameHost, type MinigameHostOptions } from "./minigame-host";
 import { buildZoneWorld, meshVoxelZone } from "@/lib/bake/baked-decode";
@@ -236,7 +237,8 @@ export class WorldEngine {
     // (traced: 110-160 ms waits while the world loads). Development keeps the check; a production build
     // compiles in the background (the shaders are the same ones development has just checked).
     this.renderer.debug.checkShaderErrors = process.env.NODE_ENV !== "production";
-    this.environment = new Environment(this.scene);
+    configureWorldRenderer(this.renderer);
+    this.environment = new Environment(this.scene, { fog: true });
     this.sky = this.scene.background;
     this.scene.add(this.skyDiscs.group);
     this.rig = new CameraRig(canvas, {
@@ -633,9 +635,16 @@ export class WorldEngine {
     const beaconVisible = this.beacon.group.visible;
     this.beacon.group.visible = this.beacon.shown;
 
-    // No sky around the loader: the page shows through.
+    // No sky around the loader: the page shows through. No fog either (it is fitted to the world's camera):
+    // pushed out of reach rather than removed, so every material keeps the one shader variant it has.
     const background = this.scene.background;
     this.scene.background = null;
+    const fog = this.environment.fog;
+    const fogRange = fog ? [fog.near, fog.far] : null;
+    if (fog) {
+      fog.near = 1e6;
+      fog.far = 2e6;
+    }
     renderer.setClearAlpha(0);
     renderer.setScissorTest(false);
     renderer.clear();
@@ -643,6 +652,7 @@ export class WorldEngine {
     renderer.setScissor((width - LOADER_VIEWPORT.width) / 2, 0, LOADER_VIEWPORT.width, LOADER_VIEWPORT.height);
     renderer.render(this.scene, this.loaderCamera);
     this.scene.background = background;
+    if (fog && fogRange) [fog.near, fog.far] = fogRange;
 
     if (uniforms) uniforms.uExpansionProgress.value = wave;
     this.beacon.group.visible = beaconVisible;
@@ -1225,10 +1235,9 @@ export class WorldEngine {
     }
     this.environment.update(this.elapsedSeconds, delta);
     this.syncTerrainSky();
-    if (this.renderer.shadowMap.enabled) {
-      const view = this.rig.getView();
-      this.environment.followView(this.shadowFocus.set(view.x, 0, view.z), view.distance);
-    }
+    const view = this.rig.getView();
+    this.environment.fitFog(view.distance);
+    if (this.renderer.shadowMap.enabled) this.environment.followView(this.shadowFocus.set(view.x, 0, view.z), view.distance);
     if (this.terrain?.uniforms) this.terrain.uniforms.uTime.value = this.elapsedSeconds;
     // While the camera leaves the loader, the page is still fading out underneath: no sky yet,
     // so the canvas covers the whole viewport at once without a visible edge.
@@ -1340,13 +1349,10 @@ export class WorldEngine {
     this.invalidate();
   }
 
-  /** Day or night on the terrain: its shader keeps its own light, recoloured by the environment's sky. */
+  /** Day or night on the unlit placeholders (the terrain is lit by the sun and the sky, as models are). */
   private syncTerrainSky() {
-    const uniforms = this.terrain?.uniforms;
-    if (!uniforms || this.terrainSky === this.environment.skyVersion) return;
+    if (this.terrainSky === this.environment.skyVersion) return;
     this.terrainSky = this.environment.skyVersion;
-    uniforms.uLightTint.value.copy(this.environment.skyState.terrainTint);
-    uniforms.uLightGlow.value.copy(this.environment.skyState.terrainGlow);
     this.entities?.setUnlitTint(this.environment.skyState.terrainTint);
   }
 

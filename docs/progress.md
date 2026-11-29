@@ -3,11 +3,12 @@
 Krótka lista do odhaczania. Szczegóły każdego punktu (zakres, kryterium „gotowe”, decyzje) są w `docs/roadmap.md` pod tym samym numerem.
 Po odhaczeniu popraw licznik przy kroku i w podsumowaniu.
 
-**Faza 1:** 29 / 48 (60%) `████████████░░░░░░░░`
+**Faza 1:** 31 / 59 (53%) `███████████░░░░░░░░░`
 
 | Część | Zrobione |
 |---|---|
 | Baza produktu (B0-B9) | 29 / 37 |
+| Wygląd świata (W1-W7) | 2 / 11 |
 | Gotowe dla rekruterów (J1-J5) | 0 / 11 |
 
 ---
@@ -71,6 +72,33 @@ Po odhaczeniu popraw licznik przy kroku i w podsumowaniu.
 **B9. Research urządzeń** 0/1
 - [ ] Najsłabszy telefon, waga świata, progi jakości
 
+## Faza 1, wygląd świata (W1-W7)
+
+**W1. Światło i atmosfera** 2/2
+- [x] Stylizowane cieniowanie, kolorowe cienie
+- [x] Mgła, niebo, korekcja kolorów
+
+**W2. Teren bez bloków** 0/3
+- [ ] AO terenu przy budowie
+- [ ] Miękka powierzchnia z bloków (działa z kopaniem)
+- [ ] Malowane tekstury i przenikanie materiałów
+
+**W3. Klify i skały** 0/1
+- [ ] Moduły skalne na uskokach
+
+**W4. Roślinność** 0/1
+- [ ] Trawa, kwiaty, trzcina na wietrze
+
+**W5. Woda** 0/1
+- [ ] Woda z pianą przy brzegu
+
+**W6. Modele w jednym stylu** 0/2
+- [ ] Wspólny styl materiałów
+- [ ] Paczki modeli w tym stylu (razem)
+
+**W7. Efekty** 0/1
+- [ ] Cząsteczki, pochodnie, obrysy
+
 ## Faza 1, część druga: gotowe dla rekruterów
 
 **J1. Treść** 0/4
@@ -101,7 +129,7 @@ Po odhaczeniu popraw licznik przy kroku i w podsumowaniu.
 Zakres do rozpisania później (`roadmap.md`, faza 2).
 
 - [ ] Świat i storytelling
-- [ ] Wygląd: styl strony i UI, docelowe modele, przewodnik podobny do mnie
+- [ ] Wygląd: styl strony i UI, przewodnik podobny do mnie
 - [ ] Rozgrywka: znajdźki, ekwipunek, wnętrza, mini-gry, mini-misje
 - [ ] Edytor: panel nocy, ujęcia stref, minimapa po zapisie, granice stref
 - [ ] Księga gości (Supabase)

@@ -147,6 +147,7 @@ Zmiana koncepcji (2026-11-22): wejście do świata nie prowadzi już z portretu,
 
 - [ ] Budżety `pnpm perf` dla portretu, drzwi, przejścia i przewodnika.
 - [ ] Testy e2e całej ścieżki: strona, drzwi, przejście, świat, przewodnik, powrót.
+- [ ] Zacięcie w pierwszych klatkach wejścia (50-230 ms, co 3.-6. wejście, także przed W1): ślad Chrome pokazuje rasteryzację interfejsu strony i kompilację shaderów Skii w świeżym profilu, nie WebGL (2026-11-29). Do sprawdzenia: wcześniejsze przygotowanie warstw UI świata.
 - [ ] Sprawdzenie na Twoim telefonie. **(Ty)**
 - [ ] Lighthouse na produkcji według kryterium z B1, plus mniejszy koszt hydratacji strony (kilka punktów wydajności na telefonie).
 
@@ -155,6 +156,48 @@ Zmiana koncepcji (2026-11-22): wejście do świata nie prowadzi już z portretu,
 ### B9. Research urządzeń **(Claude)**
 
 - [ ] Jaki najsłabszy telefon ma działać płynnie, ile może ważyć pierwsze wejście do świata, jakie progi jakości. Wynik: konkretne budżety dopisane do `perf/budgets.json` i `vision.md` (rozdział 12).
+
+---
+
+## Faza 1, wygląd świata (W1-W7)
+
+Cel: świat wygląda jak gotowa gra, zanim zaczniemy dokładać modele i rozbudowywać edytor. Styl: stylizowany, malowany, nasycony, kamera z góry, wzorowany na Tribes of Midgard (bez kopiowania ich zasobów). Zrzuty referencyjne podesłane 2026-11-29.
+
+**Zasada terenu (wariant B):** bloki zostają danymi (edytor, kopanie, usuwanie ścian kilofem), ale świat rysuje się tak, jakby ich nie było: miękka powierzchnia, skały na uskokach, materiały przenikające się na granicach. Zmiana bloku przebudowuje tylko jego okolicę.
+
+Każdy krok: przełączniki według poziomu jakości, pomiar `pnpm perf` przed i po bez pogorszenia, zrzuty przed/po.
+
+### W1. Światło i atmosfera **(Claude)**
+
+- [x] Stylizowane cieniowanie: wyraźne przejście światło/cień, chłodne kolorowe cienie, ciepłe słońce, jedno dla terenu i modeli. (2026-11-29; `terrain-material.ts`, światło mapy w edytorze: Lighting)
+- [x] Mgła i niebo zamiast białej krawędzi, korekcja kolorów w stronę malowanej palety, dzień i noc. (2026-11-29; `grade.ts`, `Environment.fitFog`)
+
+### W2. Teren bez bloków **(Claude)**
+
+- [ ] Cieniowanie w zagłębieniach (AO) liczone przy budowie terenu, bez kosztu w trakcie gry. Przeniesione z W1: liczy je nowa budowa terenu, więc nie ma sensu robić go dwa razy.
+- [ ] Miękka powierzchnia budowana z bloków: wierzchy zlane w jeden teren, łagodne spadki, działa po kopaniu i w edytorze.
+- [ ] Malowane tekstury z dużymi plamami koloru, przenikanie trawy, ziemi i kamienia, ścieżki z postrzępionym brzegiem.
+
+### W3. Klify i skały **(Claude)**
+
+- [ ] Moduły skalne ustawiane automatycznie na uskokach terenu, z rysunkowymi krawędziami.
+
+### W4. Roślinność **(Claude)**
+
+- [ ] Kępki trawy, kwiaty, trzcina i kamyki na wietrze, gęstość według jakości, malowanie w edytorze.
+
+### W5. Woda **(Claude)**
+
+- [ ] Stylizowana woda z pianą przy brzegu.
+
+### W6. Modele w jednym stylu **(razem)**
+
+- [ ] Wspólny styl materiałów dla wszystkich modeli (budynki, drzewa, postacie).
+- [ ] Wybór paczek modeli w tym stylu z licencją na użycie w sieci. **(razem)**
+
+### W7. Efekty **(Claude)**
+
+- [ ] Cząsteczki (liście, iskry, świetliki), pochodnie, obrysy tylko na mocnych urządzeniach.
 
 ---
 
@@ -193,7 +236,7 @@ Zmiana koncepcji (2026-11-22): wejście do świata nie prowadzi już z portretu,
 Kolejność ustalimy po bazie i po kolejnych rozdziałach `vision.md`.
 
 - **Świat i storytelling** (vision.md 3, 4, 7): setting, krainy, jak świat opowiada o mnie, progresja.
-- **Wygląd:** styl strony i UI świata, docelowe modele i animacje, docelowa postać przewodnika.
+- **Wygląd:** styl strony i UI świata, docelowe animacje, docelowa postać przewodnika (wygląd świata jest w W1-W7).
 - **Rozgrywka** (vision.md 6): znajdźki, sekrety, mini-gry, mini-misje, nagrody, interakcje przewodnika.
 - **Edytor:** panel nocy, ujęcia kamery dla stref, odświeżanie minimapy po zapisie, granice stref na terenie.
 - **Backend (Supabase):** księga gości (trwały ślad odwiedzających, z moderacją i ochroną przed spamem), ewentualnie postęp gry między urządzeniami.
@@ -211,6 +254,7 @@ Kolejność ustalimy po bazie i po kolejnych rozdziałach `vision.md`.
 - Kamera: kąt wynika z przybliżenia. Ręcznego przechylania nie ma, obrót jest.
 - Domyślny motyw to dzień. Wybór zapamiętuje przeglądarka.
 - Budżety wydajności pilnują czasu klatek i CPU, nie liczby obiektów.
+- Styl świata wzorowany na Tribes of Midgard. Bloki zostają danymi, ale nie są widoczne (wariant B, 2026-11-29). Wygląd świata (W1-W7) przed J1.
 
 ## Otwarte pytania na teraz (potrzebne do bazy)
 

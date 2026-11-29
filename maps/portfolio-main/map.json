@@ -10743,17 +10743,20 @@
       "strength": 0.25
     },
     "lighting": {
-      "sunIntensity": 1.95,
-      "groundColor": "#ffffff",
-      "skyIntensity": 1.45,
+      "sunIntensity": 2.4,
+      "sunColor": "#fff0d8",
       "sunPosition": {
-        "x": 24,
-        "y": 27.3,
-        "z": 18
-      }
+        "x": -22,
+        "y": 30,
+        "z": -8
+      },
+      "skyIntensity": 1.5,
+      "skyColor": "#d6e4ff",
+      "groundColor": "#a0a080"
     },
     "shadows": {
-      "enabled": true
+      "enabled": true,
+      "strength": 0.9
     },
     "style": {
       "hatchStrength": 0.22,
