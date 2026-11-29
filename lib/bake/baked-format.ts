@@ -20,8 +20,8 @@ import type { WorldConfig } from "@/lib/world/world-config";
  * This module is the runtime side (types, encode, decode) and has no
  * dependencies beyond types, so the visitor bundle does not pull in the baker.
  */
-/** 3: exact ground heights (grounds) and where creatures can stand (standable), per column. 4: generated rock on walls (cliffs). */
-export const BAKE_FORMAT_VERSION = 4;
+/** 3: exact ground heights (grounds) and where creatures can stand (standable), per column. 4: generated rock on walls (cliffs). 5: the smooth terrain's surface. */
+export const BAKE_FORMAT_VERSION = 5;
 const MAGIC = 0x32574b42; // "BKW2", little-endian
 
 /** The parts of a map the runtime needs once terrain is baked. A `MapDefinition` is also one of these. */
@@ -96,6 +96,17 @@ export type BakedCliffs = {
   colors: BufferRef;
 };
 
+/** The smooth terrain's surface (lib/terrain/smooth-surface.ts): triangles in world space. */
+export type BakedSurface = {
+  triangles: number;
+  /** Float32 xyz per vertex. */
+  positions: BufferRef;
+  /** Int8 xyz per vertex. */
+  normals: BufferRef;
+  /** Uint8 per vertex: share of grass, dirt, sand, stone. */
+  weights: BufferRef;
+};
+
 export type BakeStats = {
   /** Faces the live mesher draws for the same map. */
   sourceFaces: number;
@@ -124,6 +135,8 @@ export type BakedHeader = {
   voxelZones: BakedVoxelZone[];
   /** Present when the map has cliffs on. */
   cliffs?: BakedCliffs;
+  /** Present when the map's terrain style is smooth: the terrain, in place of block faces. */
+  surface?: BakedSurface;
   stats: BakeStats;
 };
 

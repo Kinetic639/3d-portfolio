@@ -9,6 +9,7 @@ import type { BakedWorld } from "@/lib/bake/baked-format";
 import { decodeBakedMeshes } from "@/lib/bake/baked-decode";
 import type { WorldBuildMessage, WorldBuildRequest } from "./world-builder.worker";
 import { attachCliffs } from "./cliff-mesh";
+import { attachSmoothSurface } from "./smooth-terrain";
 
 /**
  * Voxel terrain as chunked three.js meshes, built from the surface mesher.
@@ -221,7 +222,7 @@ export function buildBakedTerrain(baked: BakedWorld, options: TerrainBuildOption
   if (typeof Worker === "undefined") {
     for (const mesh of decodeBakedMeshes(baked)) setChunk(mesh.id, mesh.buffers);
     options.onProgress?.(1);
-    return Promise.resolve(attachCliffs(source, baked));
+    return Promise.resolve(attachSmoothSurface(attachCliffs(source, baked), baked));
   }
   return new Promise<TerrainSource>((resolve, reject) => {
     let worker: Worker;
@@ -229,7 +230,7 @@ export function buildBakedTerrain(baked: BakedWorld, options: TerrainBuildOption
       worker = new Worker(new URL("./world-builder.worker.ts", import.meta.url), { type: "module" });
     } catch {
       for (const mesh of decodeBakedMeshes(baked)) setChunk(mesh.id, mesh.buffers);
-      resolve(attachCliffs(source, baked));
+      resolve(attachSmoothSurface(attachCliffs(source, baked), baked));
       return;
     }
     const finish = (error?: unknown) => {
@@ -239,7 +240,7 @@ export function buildBakedTerrain(baked: BakedWorld, options: TerrainBuildOption
         source.dispose();
         reject(error);
       } else {
-        resolve(attachCliffs(source, baked));
+        resolve(attachSmoothSurface(attachCliffs(source, baked), baked));
       }
     };
     const onAbort = () => finish(new DOMException("World build aborted.", "AbortError"));
@@ -267,7 +268,7 @@ export function buildBakedTerrain(baked: BakedWorld, options: TerrainBuildOption
 export function createBakedTerrainSync(baked: BakedWorld): TerrainSource {
   const { source, setChunk } = createTerrainSource(null);
   for (const mesh of decodeBakedMeshes(baked)) setChunk(mesh.id, mesh.buffers);
-  return attachCliffs(source, baked);
+  return attachSmoothSurface(attachCliffs(source, baked), baked);
 }
 
 async function buildWorldOnMainThread(definition: MapDefinition, options: TerrainBuildOptions): Promise<BuiltWorld> {

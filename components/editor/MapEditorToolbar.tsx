@@ -83,7 +83,7 @@ import { BLOCK_IDS, RENDERABLE_BLOCK_DEFINITIONS, getBlockDefinition, type Block
 import type { GridCoordinate, WorldPosition } from "@/lib/world/world-config";
 import { getShapeDefinition, getShapePitch, getShapeStateValue, setShapePitch, TERRAIN_PALETTE_SHAPE_DEFINITIONS, type ShapeCategory } from "@/lib/voxel-shapes/shape-registry";
 import { SHAPE_IDS, type CellRotation, type ShapeId } from "@/lib/voxel-shapes/shape-ids";
-import type { MapCliffs, MapEnvironment, MapLighting, MapShadows, MapSurfaceStyle, MapWind, ModelActorSettings, ModelStyleSettings, ModelWindSettings } from "@/lib/maps/map-definition";
+import type { TerrainStyle, MapCliffs, MapEnvironment, MapLighting, MapShadows, MapSurfaceStyle, MapWind, ModelActorSettings, ModelStyleSettings, ModelWindSettings } from "@/lib/maps/map-definition";
 import { CliffsSection, EdgesSection, LightingSection, ModelStyleSection, SurfaceSection } from "./StylePanels";
 import { ScatterSection } from "./ScatterSection";
 import { ActorSection } from "./ActorSection";
@@ -153,6 +153,9 @@ export type EditorInspectorState = {
   onPreviewClip: (clip: string | null) => void;
   onLightingChange: (patch: Partial<MapLighting>) => void;
   onShadowsChange: (patch: Partial<MapShadows>) => void;
+  /** How the terrain is drawn once baked: one cube per block, or smooth (height and material per cell). */
+  terrainStyle: TerrainStyle;
+  onTerrainStyleChange: (style: TerrainStyle) => void;
   onCliffsChange: (patch: Partial<MapCliffs>) => void;
   onSurfaceStyleChange: (patch: Partial<MapSurfaceStyle>) => void;
   scatter: ScatterSettings;
@@ -966,6 +969,14 @@ function Palette({ props, workspace, fileInputRef, setBottomTab }: { props: MapE
         <ActionButton icon="export" onClick={props.onExport}>Export</ActionButton>
         <ActionButton icon="undo" disabled={!props.hasUnsavedChanges} onClick={props.onClearDraft}>Revert Changes</ActionButton>
         <Section title="Bake">
+          <div className="editor-preset-row" role="group" aria-label="Terrain look">
+            {(["blocks", "smooth"] as const).map((style) => (
+              <button key={style} type="button" className={props.terrainStyle === style ? "active" : ""} aria-pressed={props.terrainStyle === style} onClick={() => props.onTerrainStyleChange(style)}>
+                {style === "blocks" ? "Blocks" : "Smooth terrain"}
+              </button>
+            ))}
+          </div>
+          <span className="editor-muted">Terrain look once baked. Game View shows it.</span>
           <KeyValue label="Status" value={props.bakeStatus} />
           <ActionButton icon="bake" onClick={props.onBake}>Bake Map</ActionButton>
           <ActionButton icon="preview" className={props.renderMode === "baked" ? "active" : ""} onClick={() => props.onRenderModeChange(props.renderMode === "baked" ? "voxels" : "baked")}>{props.renderMode === "baked" ? "Show Voxels" : "Show Baked"}</ActionButton>

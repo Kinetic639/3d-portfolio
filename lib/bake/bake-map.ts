@@ -5,6 +5,8 @@ import { createLoadedMapState, type MapDefinition } from "@/lib/maps/map-definit
 import { buildSurfaceChunkMesh, collectSurfaceCells } from "@/lib/terrain/surface-mesher";
 import { getShapeFaces, type SurfaceCell } from "@/lib/terrain/surface-faces";
 import { buildCliffs, resolveCliffs, wallKey, type CliffMesh, type WallDirection } from "@/lib/terrain/cliffs";
+import { readHeightfield } from "@/lib/terrain/heightfield";
+import { buildSmoothSurface } from "@/lib/terrain/smooth-surface";
 import type { VoxelWorld } from "@/lib/world/voxel-world";
 import { getChunkCounts } from "@/lib/world/world-config";
 import {
@@ -12,6 +14,7 @@ import {
   BakedDataWriter,
   toRuntimeMap,
   type BakedCliffs,
+  type BakedSurface,
   type BakedHeader,
   type BakedTile,
   type BakedVoxelZone,
@@ -51,8 +54,10 @@ export async function bakeMap(definition: MapDefinition): Promise<BakeResult> {
   const live = (x: number, z: number) => voxelZones.some(({ live: region }) => x >= region.minX && x <= region.maxX && z >= region.minZ && z <= region.maxZ);
 
   // Rock on the walls, when the map has cliffs on: the flat faces it replaces are left out below.
+  // Smooth terrain: one surface from the heightfield replaces every block face (docs/terrain-plan.md).
+  const smooth = definition.terrainStyle === "smooth" ? buildSmoothSurface(readHeightfield(world)) : null;
   const cliffSettings = resolveCliffs(definition.environment.cliffs);
-  const cliffs: CliffMesh | null = cliffSettings.enabled ? buildCliffs(world, cliffSettings) : null;
+  const cliffs: CliffMesh | null = !smooth && cliffSettings.enabled ? buildCliffs(world, cliffSettings) : null;
   const keep = (cell: SurfaceCell) => {
     if (!cliffs || cliffs.replaced.size === 0) return cell;
     const shapeFaces = getShapeFaces(cell.shapeId, cell.rotation, cell.state);
@@ -76,7 +81,7 @@ export async function bakeMap(definition: MapDefinition): Promise<BakeResult> {
           const region = { minX: chunkX * chunkSize, maxX: chunkX * chunkSize + chunkSize - 1, minZ: chunkZ * chunkSize, maxZ: chunkZ * chunkSize + chunkSize - 1 };
           for (const cell of collectSurfaceCells(world, region, voxelZones.length > 0 ? (x, z) => !live(x, z) : undefined)) {
             const kept = keep(cell);
-            if (kept.faces.length > 0) cells.push(kept);
+            if (!smooth && kept.faces.length > 0) cells.push(kept);
           }
           sourceFaces += buildSurfaceChunkMesh(world, chunkX, chunkZ, { skipMappings: true, packed: true }).visibleQuads;
         }
@@ -138,6 +143,7 @@ export async function bakeMap(definition: MapDefinition): Promise<BakeResult> {
     standable: writer.add(standable),
     zones: writer.add(world.zones),
     voxelZones: voxelZones.map((zone) => writeVoxelZone(writer, world, zone)),
+    ...(smooth ? { surface: { triangles: smooth.triangles, positions: writer.add(smooth.positions), normals: writer.add(smooth.normals), weights: writer.add(smooth.weights) } satisfies BakedSurface } : {}),
     ...(cliffs && cliffs.triangles > 0 ? { cliffs: { triangles: cliffs.triangles, positions: writer.add(cliffs.positions), normals: writer.add(cliffs.normals), colors: writer.add(cliffs.colors) } satisfies BakedCliffs } : {}),
     stats,
   };
