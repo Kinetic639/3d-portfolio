@@ -4,9 +4,9 @@ import { getTerrainAtlas, terrainTileLayer } from "./terrain-material";
 import type { TerrainSource } from "./terrain-meshes";
 
 /**
- * The smooth terrain on screen (docs/terrain-plan.md, stage 2): the baked
- * surface mesh (lib/terrain/smooth-surface.ts) with one material that mixes
- * grass, dirt, sand and stone.
+ * The terrain body on screen (lib/terrain/rock-surface.ts): one material that
+ * mixes grass, dirt, sand and stone over the continuous surface, in the
+ * editor while building and in the baked world.
  *
  * - Textures are laid in world space, not one tile per block, so flat ground
  *   shows no grid. Walls take theirs from the side they face.
@@ -26,12 +26,14 @@ const VERTEX = /* glsl */ `
   varying vec3 vWorld;
   varying vec3 vWorldNormal;
   varying vec4 vWeights;
+  varying vec3 vViewPosition;
   void main() {
     vWeights = aWeights;
     vWorld = (modelMatrix * vec4(position, 1.0)).xyz;
     vWorldNormal = normal;
     vNormal = normalize(normalMatrix * normal);
     vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+    vViewPosition = -mvPosition.xyz;
     gl_Position = projectionMatrix * mvPosition;
     #include <fog_vertex>
     vec4 worldPosition = vec4(vWorld, 1.0);
@@ -62,6 +64,7 @@ const FRAGMENT = /* glsl */ `
   varying vec3 vWorld;
   varying vec3 vWorldNormal;
   varying vec4 vWeights;
+  varying vec3 vViewPosition;
 
   float hash21(vec2 p) {
     p = fract(p * vec2(123.34, 456.21));
@@ -81,12 +84,16 @@ const FRAGMENT = /* glsl */ `
     return texture(uAtlas, vec3(fract(uv), layer)).rgb;
   }
 
+  /** A tile laid from the three sides, blended by how much the surface faces each (triplanar). */
+  vec3 triplanar(float topLayer, float sideLayer, vec3 n) {
+    vec3 w = pow(abs(n), vec3(4.0));
+    w /= max(w.x + w.y + w.z, 1e-4);
+    vec3 p = vWorld / uTextureScale;
+    return sampleTile(sideLayer, p.zy) * w.x + sampleTile(n.y > 0.0 ? topLayer : sideLayer, p.xz) * w.y + sampleTile(sideLayer, p.xy) * w.z;
+  }
+
   void main() {
     vec3 n = normalize(vWorldNormal);
-    bool top = n.y > 0.5;
-    // World-space coordinates: tops from above, walls from the side they face.
-    vec2 uv = top ? vWorld.xz : (abs(n.x) > abs(n.z) ? vec2(vWorld.z, vWorld.y) : vec2(vWorld.x, vWorld.y));
-    uv /= uTextureScale;
 
     // Height blending: every material present gets its own noise height; the highest wins near the border.
     vec2 p = vWorld.xz * 1.35;
@@ -98,12 +105,16 @@ const FRAGMENT = /* glsl */ `
     blend /= max(dot(blend, vec4(1.0)), 1e-4);
 
     vec3 base = vec3(0.0);
-    base += blend.x * (top ? sampleTile(uTop[0], uv) : sampleTile(uGrassSide, uv));
-    base += blend.y * sampleTile(uTop[1], uv);
-    base += blend.z * sampleTile(uTop[2], uv);
-    base += blend.w * sampleTile(uTop[3], uv);
+    // Grass shows its side texture where the body turns steep; the others look the same from every side.
+    if (blend.x > 0.0) base += blend.x * triplanar(uTop[0], uGrassSide, n);
+    if (blend.y > 0.0) base += blend.y * triplanar(uTop[1], uTop[1], n);
+    if (blend.z > 0.0) base += blend.z * triplanar(uTop[2], uTop[2], n);
+    if (blend.w > 0.0) base += blend.w * triplanar(uTop[3], uTop[3], n);
 
-    vec3 normal = normalize(vNormal);
+    // Rock is lit facet by facet (each triangle flat): chunky, cut faces. Grass, earth and sand stay smooth.
+    vec3 facet = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)));
+    if (dot(facet, vNormal) < 0.0) facet = -facet;
+    vec3 normal = normalize(mix(normalize(vNormal), facet, blend.w));
     vec3 irradiance = ambientLightColor;
     #if NUM_HEMI_LIGHTS > 0
     for (int i = 0; i < NUM_HEMI_LIGHTS; i++) irradiance += getHemisphereLightIrradiance(hemisphereLights[i], normal);
@@ -145,15 +156,21 @@ export function createSmoothTerrainMaterial() {
   });
 }
 
-/** Adds the baked smooth surface, when the bake has one, to a terrain source. */
+/** Geometry of a surface mesh's buffers (the bake's, or one chunk's in the editor). */
+export function createSurfaceGeometry(positions: Float32Array, normals: Int8Array, weights: Uint8Array) {
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+  geometry.setAttribute("normal", new THREE.BufferAttribute(normals, 3, true));
+  geometry.setAttribute("aWeights", new THREE.BufferAttribute(weights, 4, true));
+  geometry.computeBoundingSphere();
+  return geometry;
+}
+
+/** Adds the baked surface, when the bake has one, to a terrain source. */
 export function attachSmoothSurface(source: TerrainSource, baked: BakedWorld): TerrainSource {
   const surface = baked.header.surface;
   if (!surface || surface.triangles === 0) return source;
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute("position", new THREE.BufferAttribute(bakedFloat32(baked, surface.positions).slice(), 3));
-  geometry.setAttribute("normal", new THREE.BufferAttribute(bakedInt8(baked, surface.normals).slice(), 3, true));
-  geometry.setAttribute("aWeights", new THREE.BufferAttribute(bakedUint8(baked, surface.weights).slice(), 4, true));
-  geometry.computeBoundingSphere();
+  const geometry = createSurfaceGeometry(bakedFloat32(baked, surface.positions).slice(), bakedInt8(baked, surface.normals).slice(), bakedUint8(baked, surface.weights).slice());
   const material = createSmoothTerrainMaterial();
   const mesh = new THREE.Mesh(geometry, material);
   mesh.name = "smooth-terrain";
