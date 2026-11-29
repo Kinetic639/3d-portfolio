@@ -3,13 +3,15 @@ import { getTerrainSurfaceAt } from "@/lib/world/surface-query";
 import { GROUND_UNITS, NO_GROUND } from "@/lib/engine/world-query";
 import { createLoadedMapState, type MapDefinition } from "@/lib/maps/map-definition";
 import { buildSurfaceChunkMesh, collectSurfaceCells } from "@/lib/terrain/surface-mesher";
-import type { SurfaceCell } from "@/lib/terrain/surface-faces";
+import { getShapeFaces, type SurfaceCell } from "@/lib/terrain/surface-faces";
+import { buildCliffs, resolveCliffs, wallKey, type CliffMesh, type WallDirection } from "@/lib/terrain/cliffs";
 import type { VoxelWorld } from "@/lib/world/voxel-world";
 import { getChunkCounts } from "@/lib/world/world-config";
 import {
   BAKE_FORMAT_VERSION,
   BakedDataWriter,
   toRuntimeMap,
+  type BakedCliffs,
   type BakedHeader,
   type BakedTile,
   type BakedVoxelZone,
@@ -48,6 +50,19 @@ export async function bakeMap(definition: MapDefinition): Promise<BakeResult> {
     .flatMap((zone) => zoneRegions(world, zone.numericId));
   const live = (x: number, z: number) => voxelZones.some(({ live: region }) => x >= region.minX && x <= region.maxX && z >= region.minZ && z <= region.maxZ);
 
+  // Rock on the walls, when the map has cliffs on: the flat faces it replaces are left out below.
+  const cliffSettings = resolveCliffs(definition.environment.cliffs);
+  const cliffs: CliffMesh | null = cliffSettings.enabled ? buildCliffs(world, cliffSettings) : null;
+  const keep = (cell: SurfaceCell) => {
+    if (!cliffs || cliffs.replaced.size === 0) return cell;
+    const shapeFaces = getShapeFaces(cell.shapeId, cell.rotation, cell.state);
+    const faces = cell.faces.filter((face) => {
+      const direction = shapeFaces[face]?.direction;
+      return !(direction === "px" || direction === "nx" || direction === "pz" || direction === "nz") || !cliffs.replaced.has(wallKey(cell.x, cell.y, cell.z, direction as WallDirection));
+    });
+    return faces.length === cell.faces.length ? cell : { ...cell, faces };
+  };
+
   // Cells tile by tile, chunk by chunk inside each tile: a tile's cells are contiguous.
   const counts = getChunkCounts(world.config);
   const cells: SurfaceCell[] = [];
@@ -59,7 +74,10 @@ export async function bakeMap(definition: MapDefinition): Promise<BakeResult> {
       for (let chunkZ = tileZ; chunkZ < Math.min(counts.z, tileZ + TILE_CHUNKS); chunkZ += 1) {
         for (let chunkX = tileX; chunkX < Math.min(counts.x, tileX + TILE_CHUNKS); chunkX += 1) {
           const region = { minX: chunkX * chunkSize, maxX: chunkX * chunkSize + chunkSize - 1, minZ: chunkZ * chunkSize, maxZ: chunkZ * chunkSize + chunkSize - 1 };
-          cells.push(...collectSurfaceCells(world, region, voxelZones.length > 0 ? (x, z) => !live(x, z) : undefined));
+          for (const cell of collectSurfaceCells(world, region, voxelZones.length > 0 ? (x, z) => !live(x, z) : undefined)) {
+            const kept = keep(cell);
+            if (kept.faces.length > 0) cells.push(kept);
+          }
           sourceFaces += buildSurfaceChunkMesh(world, chunkX, chunkZ, { skipMappings: true, packed: true }).visibleQuads;
         }
       }
@@ -120,6 +138,7 @@ export async function bakeMap(definition: MapDefinition): Promise<BakeResult> {
     standable: writer.add(standable),
     zones: writer.add(world.zones),
     voxelZones: voxelZones.map((zone) => writeVoxelZone(writer, world, zone)),
+    ...(cliffs && cliffs.triangles > 0 ? { cliffs: { triangles: cliffs.triangles, positions: writer.add(cliffs.positions), normals: writer.add(cliffs.normals), colors: writer.add(cliffs.colors) } satisfies BakedCliffs } : {}),
     stats,
   };
   // Two passes: the byte count is part of the header it describes.

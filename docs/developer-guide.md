@@ -108,6 +108,30 @@ Visitors get bakes when the site is built with `SERVE_BAKED_WORLDS=1` (set it in
 
 Changing the file layout means raising `BAKE_FORMAT_VERSION` in `lib/bake/baked-format.ts`; older bakes then count as out of date.
 
+## Turn walls into rock (cliff generator)
+
+The map's blocks stay the shape; the bake dresses the walls (`lib/terrain/cliffs.ts`, roadmap W2/W3).
+
+1. Build the shape with blocks. Walls that should become rock: **Stone** or **Mossy Stone** (moss shows on the ledges). Other blocks stay flat block faces.
+2. **Map** tab → **Cliffs** → tick **Build rock on walls**. The settings are saved in the map (`environment.cliffs` in map.json).
+3. **Game View** (top toolbar) bakes the map as it is and shows the rock. **Restore Editor** goes back to the blocks.
+4. Change a setting, Game View again, compare.
+
+| Setting | What it does |
+|---|---|
+| Stone length | Average length of a stone along the wall, in blocks |
+| Course height | Average height of a row of stones |
+| Depth (in and out) | How far stones stick out of and sit back into the wall: the depth of the crevices |
+| Gap | Gap between stones |
+| Bevel | How much a stone's front edges are cut |
+| Roughness | How much a stone's front face tilts: flat slabs at 0 |
+| Top overhang | How far the stones along the top edge hang over it |
+| Lowest wall | Walls lower than this many blocks stay flat |
+| Seed | Another layout of the same stones |
+| Rock colour | Base colour; each stone varies a little around it |
+
+The edge of the map is not a wall: foundations along it get no rock. Live mini-game zones are not handled yet.
+
 ## Use the editor
 
 `pnpm dev`, then open http://localhost:3000/editor (or `/editor?map=<id>`). It is not part of a production build. The interface is the original editor's: a menu bar, workspaces as tabs (Map, Terrain, Objects, Zones, Navigation, Review), the tools of the active workspace in the rail on the left, their settings in the left dock, the scene outliner and inspector on the right, reports at the bottom, a status bar.

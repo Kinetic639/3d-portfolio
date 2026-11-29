@@ -1,3 +1,4 @@
+import { CLIFF_LIMITS, type MapCliffs } from "@/lib/terrain/cliffs";
 import { type BlockId, isKnownBlockId } from "@/lib/world/block-registry";
 import { createFlatVoxelWorld, VoxelWorld } from "@/lib/world/voxel-world";
 import { WORLD_CONFIG, type GridCoordinate, type WorldConfig } from "@/lib/world/world-config";
@@ -209,6 +210,8 @@ export type MapSurfaceStyle = {
   contactShadow?: number;
 };
 
+export type { MapCliffs };
+
 export type MapEnvironment = {
   /** Hours, 0-24. */
   timeOfDay: number;
@@ -216,6 +219,8 @@ export type MapEnvironment = {
   lighting?: MapLighting;
   shadows?: MapShadows;
   style?: MapSurfaceStyle;
+  /** Rock built on the map's walls when it is baked (lib/terrain/cliffs.ts). */
+  cliffs?: MapCliffs;
 };
 
 /** How a wind-reactive model moves; omitted fields use the model's defaults from asset.json. */
@@ -1100,6 +1105,7 @@ function cloneEnvironment(environment: MapEnvironment): MapEnvironment {
     ...(environment.lighting ? { lighting: { ...environment.lighting, ...(environment.lighting.sunPosition ? { sunPosition: { ...environment.lighting.sunPosition } } : {}) } } : {}),
     ...(environment.shadows ? { shadows: { ...environment.shadows } } : {}),
     ...(environment.style ? { style: { ...environment.style } } : {}),
+    ...(environment.cliffs ? { cliffs: { ...environment.cliffs } } : {}),
   };
 }
 
@@ -1138,6 +1144,10 @@ function validateLook(environment: Record<string, unknown>): string[] {
     toonBands: (field) => Number.isInteger(field) && isFiniteInRange(field, 2, 6), hatchStrength: range(0, 1), hatchScale: range(0.1, 10),
     hatchMode: (field) => field === "uv" || field === "screen", outlineThickness: range(0, 10), outlineMode: (field) => field === "screen" || field === "world",
     outlineColor: isColor, contactShadow: range(0, 1),
+  });
+  check("cliffs", environment.cliffs, {
+    enabled: (field) => typeof field === "boolean", rockColor: isColor,
+    ...Object.fromEntries(Object.entries(CLIFF_LIMITS).map(([key, [min, max]]) => [key, range(min, max)])),
   });
   return errors;
 }

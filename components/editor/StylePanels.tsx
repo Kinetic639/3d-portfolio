@@ -1,6 +1,7 @@
 "use client";
 
-import type { MapLighting, MapShadows, MapSurfaceStyle, ModelStyleSettings } from "@/lib/maps/map-definition";
+import type { MapCliffs, MapLighting, MapShadows, MapSurfaceStyle, ModelStyleSettings } from "@/lib/maps/map-definition";
+import { CLIFF_LIMITS, DEFAULT_CLIFFS, resolveCliffs } from "@/lib/terrain/cliffs";
 import { DEFAULT_LIGHTING, resolveLighting, resolveShadows, resolveSurfaceStyle, STYLE_LAB_LIGHTING, type ModelStyle } from "@/lib/engine/surface-style";
 import { Slider, type GroupHandler } from "./WindPanels";
 
@@ -57,7 +58,34 @@ export function LightingSection({ lighting, onChange, onGroup }: { lighting: Map
       <Slider label="Sky light" value={state.skyIntensity} min={0} max={3} step={0.05} onGroup={onGroup} groupLabel="Sky light" onChange={(skyIntensity) => onChange({ skyIntensity })} />
       <Color label="Sky colour" value={state.skyColor} onChange={(skyColor) => onChange({ skyColor })} />
       <Color label="Ground colour" value={state.groundColor} onChange={(groundColor) => onChange({ groundColor })} />
-      <p className="editor-muted">Lights models; the terrain keeps the original&apos;s own light. Only the sun&apos;s direction matters.</p>
+      <p className="editor-muted">Lights the terrain and the models. Only the sun&apos;s direction matters.</p>
+    </details>
+  );
+}
+
+/** The cliff generator's settings (lib/terrain/cliffs.ts). They apply when the map is baked: Game View or Show Baked shows them. */
+export function CliffsSection({ cliffs, onChange, onGroup }: { cliffs: MapCliffs | undefined; onChange: Change<MapCliffs>; onGroup: GroupHandler }) {
+  const state = resolveCliffs(cliffs);
+  const slider = (key: keyof typeof CLIFF_LIMITS, label: string, step: number, digits = 2) => (
+    <Slider label={label} value={state[key]} min={CLIFF_LIMITS[key][0]} max={CLIFF_LIMITS[key][1]} step={step} digits={digits} onGroup={onGroup} groupLabel={label}
+      onChange={(value) => onChange({ [key]: value })} />
+  );
+  return (
+    <details open className="editor-inspector-section" aria-label="Cliffs">
+      <summary>Cliffs</summary>
+      <Toggle label="Build rock on walls" checked={state.enabled} onChange={(enabled) => onChange({ enabled })} />
+      {slider("stoneSize", "Stone length", 0.05)}
+      {slider("courseHeight", "Course height", 0.05)}
+      {slider("depth", "Depth (in and out)", 0.01)}
+      {slider("gap", "Gap", 0.005, 3)}
+      {slider("bevel", "Bevel", 0.01)}
+      {slider("roughness", "Roughness", 0.01)}
+      {slider("capOverhang", "Top overhang", 0.01)}
+      {slider("minHeight", "Lowest wall (blocks)", 1, 0)}
+      {slider("seed", "Seed", 1, 0)}
+      <Color label="Rock colour" value={state.rockColor} onChange={(rockColor) => onChange({ rockColor })} />
+      <button type="button" onClick={() => onChange({ ...DEFAULT_CLIFFS, enabled: state.enabled })}>Reset to defaults</button>
+      <p className="editor-muted">Walls of Stone and Mossy Stone become rock when the map is baked. Game View shows the result.</p>
     </details>
   );
 }
