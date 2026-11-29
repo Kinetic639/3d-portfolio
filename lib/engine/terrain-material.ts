@@ -77,6 +77,13 @@ const TILE_NAMES = TILE_ROWS.flat();
 /** Layer of each kind's first tile; a tile's layer is this plus its variant. */
 const KIND_FIRST_LAYER = TILE_ROWS.map((_, kind) => TILE_ROWS.slice(0, kind).reduce((sum, row) => sum + row.length, 0));
 
+/** The atlas layer of a tile, by its file name (public/textures/terrain/<name>.png). */
+export function terrainTileLayer(name: string) {
+  const layer = TILE_NAMES.indexOf(name);
+  if (layer < 0) throw new Error(`No terrain tile ${name}.`);
+  return layer;
+}
+
 export type TerrainAtlas = {
   texture: THREE.Texture;
   /** Resolves when every tile is in the texture. */

@@ -25,6 +25,7 @@ import { getShapeDefinition } from "@/lib/voxel-shapes/shape-registry";
 import { BLOCK_IDS, getBlockDefinition, type BlockId } from "@/lib/world/block-registry";
 import { getTerrainSurfaceAt } from "@/lib/world/surface-query";
 import { raycastVoxels } from "@/lib/world/voxel-raycast";
+import { RockSurfaceLayer } from "@/lib/engine/rock-surface-layer";
 import { getChunkCounts, type GridCoordinate } from "@/lib/world/world-config";
 import {
   affectedCount,
@@ -244,6 +245,7 @@ export class EditorViewport {
   private hoverKey = "";
   private stroke: Stroke | null = null;
   private readonly dirtyTerrain = new Set<string>();
+  private rockLayer!: RockSurfaceLayer;
   private readonly dirtyZones = new Set<string>();
   private entitiesDirty = false;
   private selectionDirty = false;
@@ -286,7 +288,11 @@ export class EditorViewport {
     this.modelStyles = new ModelStyleRegistry(models, session.getMeta().modelSettings, session.getMeta().environment.style);
     this.applyShadowAvailability();
     this.entities = buildEntityLayer(session.getEntities(), models, this.layerOptions());
-    this.scene.add(terrain.group, this.entities.group, this.helpers, this.overlays);
+    // The terrain is shown as one continuous body, rebuilt live as blocks change (lib/terrain/rock-surface.ts).
+    // The block meshes stay for the tools' sake but are not drawn.
+    this.rockLayer = new RockSurfaceLayer(session.world);
+    terrain.group.visible = false;
+    this.scene.add(terrain.group, this.rockLayer.group, this.entities.group, this.helpers, this.overlays);
 
     // Surface plates: depth test off, so a plate is never hidden by the block it sits on.
     const plateGeometry = new THREE.BufferGeometry();
@@ -396,7 +402,7 @@ export class EditorViewport {
     this.entities.group.visible = !view.hidden.has("entities");
     this.markerMeshes.visible = !view.hidden.has("markers");
     this.navigationLines.visible = !view.hidden.has("navigation");
-    this.terrain.group.visible = !view.hidden.has("terrain") && this.baked === null;
+    this.rockLayer.group.visible = !view.hidden.has("terrain") && this.baked === null;
     if (!this.angleLocked) this.rig.configure({ minDistance: view.minDistance });
     this.hoverKey = "";
     this.schedulePick();
@@ -464,7 +470,7 @@ export class EditorViewport {
       this.baked = createBakedTerrain(decodeBakedWorld(file));
       this.scene.add(this.baked.group);
     }
-    this.terrain.group.visible = this.baked === null && !this.view.hidden.has("terrain");
+    this.rockLayer.group.visible = this.baked === null && !this.view.hidden.has("terrain");
     this.zoneGroup.visible = this.baked === null && !this.view.hidden.has("zones");
     this.stroke = null;
     this.hoverKey = "";
@@ -587,6 +593,7 @@ export class EditorViewport {
     this.placement?.layer.dispose();
     this.baked?.dispose();
     this.terrain.dispose();
+    this.rockLayer.dispose();
     for (const id of [...this.zoneChunks.keys()]) this.clearZoneChunk(id);
     this.zoneMaterials.forEach(({ fill, line }) => {
       fill.dispose();
@@ -609,6 +616,7 @@ export class EditorViewport {
 
     if (this.dirtyTerrain.size > 0) {
       this.terrain.rebuildChunks(this.dirtyTerrain);
+      this.rockLayer.rebuild(this.dirtyTerrain);
       this.stats.chunkRebuilds += this.dirtyTerrain.size;
       // The zone overlay sits on the terrain surface, so it follows terrain edits.
       for (const id of this.dirtyTerrain) this.dirtyZones.add(id);

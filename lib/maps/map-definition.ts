@@ -212,6 +212,8 @@ export type MapSurfaceStyle = {
 
 export type { MapCliffs };
 
+export type TerrainStyle = "blocks" | "smooth";
+
 export type MapEnvironment = {
   /** Hours, 0-24. */
   timeOfDay: number;
@@ -309,6 +311,8 @@ export type MapDefinition = {
   environment: MapEnvironment;
   /** Settings for models used in this map, by model id. */
   modelSettings?: Record<string, ModelSettings>;
+  /** How the terrain is drawn: "blocks" (one cube per block, the default) or "smooth" (height and material per cell, docs/terrain-plan.md). */
+  terrainStyle?: TerrainStyle;
   metadata: {
     createdAt?: string;
     updatedAt?: string;
@@ -409,6 +413,7 @@ export function createMapDefinitionFromWorld(input: {
   presentation?: Partial<MapPresentationConfig>;
   environment?: MapEnvironment;
   modelSettings?: Record<string, ModelSettings>;
+  terrainStyle?: TerrainStyle;
   metadata?: MapDefinition["metadata"];
 }): MapDefinition {
   const { edits, zoneAssignments } = serializeWorldEdits(input.world);
@@ -445,6 +450,7 @@ export function createMapDefinitionFromWorld(input: {
     },
     environment: cloneEnvironment(input.environment ?? DEFAULT_MAP_ENVIRONMENT),
     modelSettings: cloneModelSettings(input.modelSettings),
+    ...(input.terrainStyle ? { terrainStyle: input.terrainStyle } : {}),
     metadata: { ...input.metadata },
   };
 }
@@ -502,6 +508,7 @@ export function cloneMapDefinition(map: MapDefinition): MapDefinition {
     presentation: { ...map.presentation },
     environment: cloneEnvironment(map.environment),
     modelSettings: cloneModelSettings(map.modelSettings),
+    ...(map.terrainStyle ? { terrainStyle: map.terrainStyle } : {}),
     metadata: { ...map.metadata },
   };
 }
@@ -604,6 +611,7 @@ export function migrateMapDefinition(input: unknown): MapDefinition {
       ? cloneEnvironment(source.environment as MapEnvironment)
       : cloneEnvironment(DEFAULT_MAP_ENVIRONMENT),
     modelSettings: isRecord(source.modelSettings) ? cloneModelSettings(source.modelSettings as Record<string, ModelSettings>) : undefined,
+    ...(source.terrainStyle === "smooth" || source.terrainStyle === "blocks" ? { terrainStyle: source.terrainStyle } : {}),
     metadata: isRecord(source.metadata) ? { ...(source.metadata as MapDefinition["metadata"]) } : {},
   };
 }
@@ -829,6 +837,8 @@ export function validateMapDefinition(input: unknown, options: MapValidationOpti
     }
   }
   errors.push(...validateModelSettings(map.modelSettings));
+  const style = (map as { terrainStyle?: unknown }).terrainStyle;
+  if (style !== undefined && style !== "blocks" && style !== "smooth") errors.push('terrainStyle must be "blocks" or "smooth".');
   if (isRecord(environment)) errors.push(...validateLook(environment));
 
   return errors.length > 0 ? { ok: false, errors } : { ok: true, map: cloneMapDefinition(map) };

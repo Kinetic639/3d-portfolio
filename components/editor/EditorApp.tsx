@@ -674,6 +674,8 @@ function ConnectedToolbar({ onLayoutChange }: { onLayoutChange: (layout: EditorV
     },
     onLightingChange: (patch) => session.updateMeta("Change lighting", { environment: { ...meta.environment, lighting: { ...meta.environment.lighting, ...patch } } }),
     onCliffsChange: (patch) => session.updateMeta("Change cliffs", { environment: { ...meta.environment, cliffs: { ...meta.environment.cliffs, ...patch } } }),
+    terrainStyle: meta.terrainStyle ?? "blocks",
+    onTerrainStyleChange: (terrainStyle) => session.updateMeta("Change terrain look", { terrainStyle }),
     onShadowsChange: (patch) => session.updateMeta("Change shadows", { environment: { ...meta.environment, shadows: { ...meta.environment.shadows, ...patch } } }),
     onSurfaceStyleChange: (patch) => session.updateMeta("Change surface style", { environment: { ...meta.environment, style: { ...meta.environment.style, ...patch } } }),
     onEntityContentChange: (key) => {
